@@ -82,26 +82,30 @@ class TrainingProfiler:
         trainer.restore_generator_params(params)
         self.synchronize()
 
-    def measure(self, trainer, warmup=5, iterations=10):
+    def measure(self, trainer, warmup=5, iterations=10, evolve_generator=False):
         params = trainer.snapshot_generator_params()
         for _ in range(warmup):
-            self.restore_generator_params(trainer, params)
+            if not evolve_generator:
+                self.restore_generator_params(trainer, params)
             trainer.step()
         self.synchronize()
 
         samples = []
         for _ in range(iterations):
-            self.restore_generator_params(trainer, params)
+            if not evolve_generator:
+                self.restore_generator_params(trainer, params)
             start = time.perf_counter()
             trainer.step()
             self.synchronize()
-            samples.append((time.perf_counter() - start) * 1000.0)
+            elapsed_ms = (time.perf_counter() - start) * 1000.0
+            samples.append((elapsed_ms, int(trainer.generated_events)))
         return samples
 
-    def run(self, trainer, warmup=5, iterations=10, trace_path=None):
+    def run(self, trainer, warmup=5, iterations=10, trace_path=None, evolve_generator=False):
         params = trainer.snapshot_generator_params()
         for _ in range(warmup):
-            self.restore_generator_params(trainer, params)
+            if not evolve_generator:
+                self.restore_generator_params(trainer, params)
             trainer.step()
         self.synchronize()
 
@@ -113,7 +117,8 @@ class TrainingProfiler:
             acc_events=True,
         ) as prof:
             for _ in range(iterations):
-                self.restore_generator_params(trainer, params)
+                if not evolve_generator:
+                    self.restore_generator_params(trainer, params)
                 with record_function("gan::training_iteration"):
                     trainer.step()
                     self.synchronize()
@@ -127,8 +132,8 @@ class TrainingProfiler:
     @staticmethod
     def timing_rows(samples, metadata):
         return [
-            dict(metadata, region="gan::training_iteration", occurrence=occurrence, wall_ms=wall_ms)
-            for occurrence, wall_ms in enumerate(samples)
+            dict(metadata, region="gan::training_iteration", occurrence=occurrence, wall_ms=wall_ms, generated_events=count)
+            for occurrence, (wall_ms, count) in enumerate(samples)
         ]
 
     @staticmethod

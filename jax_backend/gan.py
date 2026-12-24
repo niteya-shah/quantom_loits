@@ -94,7 +94,8 @@ class JAXGANTrainer:
             dp, d_opt = update(dp, dg, d_opt)
             g_loss, gg = g_grad(params, dp, k2)
             params, g_opt = update(params, gg, g_opt)
-            return (params, dp, g_opt, d_opt, key), (d_loss, g_loss)
+            count = fake[0].shape[0] if fake[1] is None else fake[1].sum()
+            return (params, dp, g_opt, d_opt, key), (d_loss, g_loss), count
 
         key, kd, kr = jax.random.split(jax.random.key(seed), 3)
         params = jnp.array([[0.45, 0.35, 0.35, 0.55, 0.35]], dtype=jnp.float64)
@@ -112,7 +113,7 @@ class JAXGANTrainer:
         self.state = (params, *self.state[1:])
 
     def step(self):
-        self.state, losses = self._step(self.state, self.real_events)
+        self.state, losses, self.generated_events = self._step(self.state, self.real_events)
         return losses
 
     def synchronize(self):

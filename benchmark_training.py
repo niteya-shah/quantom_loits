@@ -78,7 +78,7 @@ def run(args, profile_regions=False):
         device=args.device,
         n_events=args.events,
         grid_size=args.grid_size,
-        compile=True,
+        compile=not args.no_compile,
         profile_regions=profile_regions,
         seed=args.seed,
     )
@@ -87,8 +87,14 @@ def run(args, profile_regions=False):
         hooks = RegionHooks(trainer.sampler.impl, device=trainer.device)
 
     implementation = implementation_metadata(args.backend)
+    if args.no_compile:
+        implementation += "-eager"
+    if args.evolve_generator:
+        implementation += "-evolving"
     threads = native_threads(args.backend, args.device)
     metadata = row_metadata(args, implementation, threads)
+    metadata["generator_mode"] = "evolving" if args.evolve_generator else "fixed"
+    metadata["compilation"] = "regional" if args.backend == "torch" and not args.no_compile else "eager"
     output = result_directory(args)
     output.mkdir(parents=True, exist_ok=True)
     profiler = TrainingProfiler(args.device)
@@ -98,11 +104,11 @@ def run(args, profile_regions=False):
         trace = None
         if args.trace:
             trace = output / f"{result_stem('trace', implementation, args.device, args.events, threads)}.json"
-        prof = profiler.run(trainer, args.warmup, args.iterations, trace)
+        prof = profiler.run(trainer, args.warmup, args.iterations, trace, evolve_generator=args.evolve_generator)
         rows = profiler.rows(prof, metadata)
     else:
         stem = result_stem("training", implementation, args.device, args.events, threads)
-        samples = profiler.measure(trainer, args.warmup, args.iterations)
+        samples = profiler.measure(trainer, args.warmup, args.iterations, evolve_generator=args.evolve_generator)
         rows = profiler.timing_rows(samples, metadata)
 
     profiler.write_csv(output / f"{stem}.csv", rows)
@@ -130,6 +136,8 @@ def main():
     parser.add_argument("--output", default="results/training")
     parser.add_argument("--site", default=os.environ.get("QUANTOM_SITE", ""))
     parser.add_argument("--experiment", default="fixed", choices=("fixed", "strong", "weak"))
+    parser.add_argument("--evolve-generator", action="store_true")
+    parser.add_argument("--no-compile", action="store_true")
     parser.add_argument("--regions", action="store_true")
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--list-backends", action="store_true")

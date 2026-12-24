@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--backend", choices=("jax-dynamic", "jax-static"), required=True)
     parser.add_argument("--no-compile", action="store_true")
+    parser.add_argument("--evolve-generator", action="store_true")
     parser.add_argument("--device", choices=("cpu", "cuda", "xpu"), default="cpu")
     parser.add_argument("--events", type=int, default=10000)
     parser.add_argument("--grid-size", type=int, default=100)
@@ -45,26 +46,30 @@ def main():
         trainer.synchronize()
         samples = []
         for i in range(args.warmup + args.iterations):
-            trainer.restore_generator_params(params)
+            if not args.evolve_generator:
+                trainer.restore_generator_params(params)
             trainer.synchronize()
             start = time.perf_counter()
             losses = trainer.step()
-            jax.block_until_ready(losses)
+            jax.block_until_ready((losses, trainer.generated_events))
             trainer.synchronize()
+            elapsed_ms = (time.perf_counter() - start) * 1000
             if i >= args.warmup:
-                samples.append((time.perf_counter() - start) * 1000)
+                samples.append((elapsed_ms, int(trainer.generated_events)))
 
     output = Path(args.output) / args.site / args.experiment
     output.mkdir(parents=True, exist_ok=True)
     suffix = f"_t{threads}" if threads else ""
     implementation = args.backend + ("-eager" if args.no_compile else "")
+    if args.evolve_generator:
+        implementation += "-evolving"
     path = output / f"training_{implementation}_{args.device}_e{args.events}{suffix}.csv"
     metadata = dict(site=args.site, experiment=args.experiment, backend=args.backend,
-                    implementation=implementation, compilation="eager" if args.no_compile else ("regional" if args.backend == "jax-dynamic" else "full"), device=args.device, events=args.events,
+                    implementation=implementation, generator_mode="evolving" if args.evolve_generator else "fixed", compilation="eager" if args.no_compile else ("regional" if args.backend == "jax-dynamic" else "full"), device=args.device, events=args.events,
                     threads=threads, grid_size=args.grid_size, warmup=args.warmup,
                     iterations=args.iterations, seed=args.seed, cdf_points=args.cdf_points, jax_version=jax.__version__)
-    rows = [dict(metadata, region="gan::training_iteration", occurrence=i, wall_ms=t)
-            for i, t in enumerate(samples)]
+    rows = [dict(metadata, region="gan::training_iteration", occurrence=i, wall_ms=t, generated_events=n)
+            for i, (t, n) in enumerate(samples)]
     with path.open("w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=rows[0])
         writer.writeheader()

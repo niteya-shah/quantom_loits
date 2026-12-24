@@ -109,6 +109,7 @@ class GANTrainer:
             self.d_optimizer.zero_grad(set_to_none=True)
             with torch.no_grad():
                 fake = self.generate(self.params)
+            self.generated_events = fake.shape[0]
             d_loss = self.discriminator_loss(self.real_events, fake.detach())
             d_loss.backward()
             self.d_optimizer.step()
