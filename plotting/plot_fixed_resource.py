@@ -26,7 +26,7 @@ GPU_DEVICE_LABELS = {
     "polaris": "NVIDIA A100",
     "illyad": "NVIDIA H100",
     "odyssey": "AMD MI300A",
-    "aurora": "Intel PVC",
+    "aurora": "Intel PVC1550",
 }
 GPU_DEVICE_ORDER = {
     "athena": 0,
@@ -115,6 +115,49 @@ def _plot_breakdown(ax, series, events, stage_samples, colors):
     ax.set_ylim(0, 100)
 
 
+def _annotate_pytorch_relative_performance(ax, series, events, training, positions):
+    """Annotate the largest-event runtime bar relative to PyTorch."""
+    if not events:
+        return
+
+    event_count = events[-1]
+    torch_keys = [key for key in series if key[1] == "torch"]
+    if len(torch_keys) != 1:
+        return
+
+    torch_values = training.get((torch_keys[0], event_count), [])
+    if not torch_values:
+        return
+
+    torch_mean, _ = mean_std(torch_values)
+    if torch_mean <= 0.0:
+        return
+
+    eidx = len(events) - 1
+    for sidx, key in enumerate(series):
+        values = training.get((key, event_count), [])
+        if not values:
+            continue
+
+        mean, _ = mean_std(values)
+        if mean <= 0.0:
+            continue
+
+        relative = torch_mean / mean
+        ymin, ymax = ax.get_ylim()
+        ax.margins(y=0.10)
+        ax.annotate(
+            f"{relative:.2f}x",
+            xy=(positions[(sidx, eidx)], mean),
+            xytext=(0, 10),
+            textcoords="offset points",
+            ha="center",
+            va="top",
+            fontsize=8,
+            fontweight="bold",
+        )
+
+
 def _gpu_device_title(site, series):
     if site in GPU_DEVICE_LABELS:
         return GPU_DEVICE_LABELS[site]
@@ -176,13 +219,20 @@ def generate(inputs, output, cpu, site=None):
 
             _plot_breakdown(ax[0, col], device_series, events, stage_samples, colors)
             ax[0, col].set_title(_gpu_device_title(device_site, device_series), fontsize=11)
-            plot_runtime_bars(
+            positions, _ = plot_runtime_bars(
                 ax[1, col],
                 device_series,
                 events,
                 training,
                 "GAN Iteration Time (s)",
                 show_threads=False,
+            )
+            _annotate_pytorch_relative_performance(
+                ax[1, col],
+                device_series,
+                events,
+                training,
+                positions,
             )
             ax[1, col].set_xticklabels(
                 [_gpu_implementation_label(key) for key in device_series],
@@ -232,7 +282,7 @@ def generate(inputs, output, cpu, site=None):
             loc="center left",
         )
     else:
-        fig, ax = plt.subplots(2, sharex="both", figsize=(12, 6), dpi=200)
+        fig, ax = plt.subplots(2, sharex="col", figsize=(12, 6), dpi=200)
         ax[0].set_axisbelow(True)
         ax[0].set_yticks([0, 20, 40, 60, 80, 100])
         ax[0].yaxis.grid(True, which="major", linewidth=0.5, alpha=0.65)
@@ -242,13 +292,20 @@ def generate(inputs, output, cpu, site=None):
 
         _plot_breakdown(ax[0], series, events, stage_samples, colors)
         ax[0].set_ylabel("% of LOITS Runtime\n(Forward + Backward)")
-        plot_runtime_bars(
+        positions, _ = plot_runtime_bars(
             ax[1],
             series,
             events,
             training,
             "GAN Iteration Time (s)",
             show_threads=False,
+        )
+        _annotate_pytorch_relative_performance(
+            ax[1],
+            series,
+            events,
+            training,
+            positions,
         )
         ax[1].set_xticklabels(
             [_cpu_implementation_label(key) for key in series],

@@ -579,6 +579,7 @@ def summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages):
         for site in sorted({row["site"] for row in strong}):
             site_rows = [row for row in strong if row["site"] == site]
             max_threads = max(row["threads"] for row in site_rows)
+            max_threads = 64
             lines += [f"### {site} — {max_threads} hardware threads", ""]
             for row in site_rows:
                 if row["threads"] == max_threads:
