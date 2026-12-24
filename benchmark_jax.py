@@ -19,7 +19,8 @@ def select_device(name):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--backend", choices=("jax-eager", "jax-jit"), required=True)
+    parser.add_argument("--backend", choices=("jax-dynamic", "jax-static"), required=True)
+    parser.add_argument("--no-compile", action="store_true")
     parser.add_argument("--device", choices=("cpu", "cuda", "xpu"), default="cpu")
     parser.add_argument("--events", type=int, default=10000)
     parser.add_argument("--grid-size", type=int, default=100)
@@ -39,7 +40,7 @@ def main():
     device = select_device(args.device)
     threads = len(os.sched_getaffinity(0)) if args.device == "cpu" else ""
     with jax.default_device(device):
-        trainer = JAXGANTrainer(args.backend, args.events, args.grid_size, args.seed, args.cdf_points)
+        trainer = JAXGANTrainer(args.backend, args.events, args.grid_size, args.seed, args.cdf_points, compile=not args.no_compile)
         params = trainer.snapshot_generator_params()
         trainer.synchronize()
         samples = []
@@ -56,9 +57,10 @@ def main():
     output = Path(args.output) / args.site / args.experiment
     output.mkdir(parents=True, exist_ok=True)
     suffix = f"_t{threads}" if threads else ""
-    path = output / f"training_{args.backend}_{args.device}_e{args.events}{suffix}.csv"
+    implementation = args.backend + ("-eager" if args.no_compile else "")
+    path = output / f"training_{implementation}_{args.device}_e{args.events}{suffix}.csv"
     metadata = dict(site=args.site, experiment=args.experiment, backend=args.backend,
-                    implementation=args.backend, device=args.device, events=args.events,
+                    implementation=implementation, compilation="eager" if args.no_compile else ("regional" if args.backend == "jax-dynamic" else "full"), device=args.device, events=args.events,
                     threads=threads, grid_size=args.grid_size, warmup=args.warmup,
                     iterations=args.iterations, seed=args.seed, cdf_points=args.cdf_points, jax_version=jax.__version__)
     rows = [dict(metadata, region="gan::training_iteration", occurrence=i, wall_ms=t)

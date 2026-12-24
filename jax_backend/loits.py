@@ -49,9 +49,7 @@ def valid_events(events, mask):
     return jax.lax.stop_gradient(mask & jnp.isfinite(events).all(axis=-1) & (events[..., 0] * events[..., 1] != 0))
 
 
-def loits_eager(outputs, n_events, key, uniforms=None):
-    counts = allocation(outputs[4], n_events)
-    mask = jnp.arange(int(counts.max())) < counts[..., None]
+def dense_events(outputs, mask, key, uniforms=None):
     xbins, cdf_x, qbins, cdf_q = prepare(outputs)
     if uniforms is None:
         kx, kq = jax.random.split(key)
@@ -60,7 +58,20 @@ def loits_eager(outputs, n_events, key, uniforms=None):
     x = interpolate(uniforms[0], xbins, cdf_x) * mask
     q = interpolate(uniforms[1], qbins, cdf_q) * mask
     events = jnp.stack((x, q), axis=-1)
-    return events[valid_events(events, mask)], None
+    return events, valid_events(events, mask)
+
+
+allocation_jit = jax.jit(allocation, static_argnames=("n_events",))
+dense_events_jit = jax.jit(dense_events)
+
+
+def loits_dynamic(outputs, n_events, key, uniforms=None, compile=True):
+    allocate = allocation_jit if compile else allocation
+    counts = jax.lax.stop_gradient(allocate(outputs[4], n_events))
+    mask = jnp.arange(int(counts.max())) < counts[..., None]
+    sample = dense_events_jit if compile else dense_events
+    events, valid = sample(outputs, mask, key, uniforms)
+    return events[jax.lax.stop_gradient(valid)], None
 
 
 def loits_static(outputs, n_events, key, uniforms=None):
@@ -89,4 +100,4 @@ def loits_static(outputs, n_events, key, uniforms=None):
     return jnp.where(valid[..., None], events, 0).reshape(-1, 2), valid.reshape(-1)
 
 
-loits_jit = jax.jit(loits_static, static_argnames=("n_events",))
+loits_static_jit = jax.jit(loits_static, static_argnames=("n_events",))
