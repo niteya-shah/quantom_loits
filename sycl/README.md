@@ -19,9 +19,11 @@ bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
 Install the required toolchain dependencies with `scripts/install-env.sh`
-and activate the site Torch environment before install/build. LLVM is shared
-across all Oregon hosts. AdaptiveCpp and DPC++ are shared
-within each backend (CPU, CUDA, HIP); CPU installations do not require GPU SDKs.
+and activate the site Torch environment before install/build. CPU and CUDA
+retain LLVM 20.1.8 and AdaptiveCpp 25.10.0. Odyssey uses LLVM 22.1.8 and
+AdaptiveCpp 26.10.0, pinned in `sycl/rocm-toolchains.lock`, to read the ROCm
+7.2.4 device libraries. Installations are reused only when compatible with
+the host glibc and pinned compiler configuration. DPC++ is unchanged.
 
 Use the DPC++ compiler in Aurora's Torch conda environment:
 

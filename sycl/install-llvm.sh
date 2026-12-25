@@ -26,7 +26,7 @@ Environment overrides:
   LLVM_C_COMPILER       host C compiler (default: gcc from PATH)
   LLVM_CXX_COMPILER     host C++ compiler (default: g++ from PATH)
   LLVM_CMAKE_ARGS       additional whitespace-separated CMake arguments
-  LLVM_ALLOW_UNSUPPORTED allow a release outside the AdaptiveCpp 25.10 LLVM 15--20 window
+  LLVM_ALLOW_UNSUPPORTED allow a release outside the LLVM 15--22 window
 USAGE
 }
 
@@ -61,10 +61,8 @@ if [[ ! "$LLVM_MAJOR" =~ ^[0-9]+$ ]]; then
   echo "LLVM version must begin with a numeric major release: $VERSION" >&2
   exit 2
 fi
-# AdaptiveCpp v25.10.0 rejects LLVM >20 unless ACPP_EXPERIMENTAL_LLVM is enabled.
-# QuantOm therefore defaults to the released/supported LLVM 20 line.
-if (( LLVM_MAJOR < 15 || LLVM_MAJOR > 20 )) && [[ "${LLVM_ALLOW_UNSUPPORTED:-0}" != "1" ]]; then
-  echo "LLVM $VERSION is outside the AdaptiveCpp v25.10 supported LLVM 15--20 window." >&2
+if (( LLVM_MAJOR < 15 || LLVM_MAJOR > 22 )) && [[ "${LLVM_ALLOW_UNSUPPORTED:-0}" != "1" ]]; then
+  echo "LLVM $VERSION is outside the supported LLVM 15--22 window." >&2
   echo "Set LLVM_ALLOW_UNSUPPORTED=1 only for an intentional experimental build." >&2
   exit 2
 fi
@@ -124,6 +122,13 @@ fi
 
 read -r -a EXTRA_CMAKE <<< "${LLVM_CMAKE_ARGS:-}"
 
+PROJECTS='clang;lld;openmp'
+RUNTIMES=compiler-rt
+if (( LLVM_MAJOR >= 22 )); then
+  PROJECTS='clang;lld'
+  RUNTIMES='compiler-rt;openmp'
+fi
+
 # The LLVM build does not include libc++,
 # libc++abi, libunwind, clang-tools-extra, or libomptarget/offload runtimes.
 CMAKE_CMD=(
@@ -136,8 +141,8 @@ CMAKE_CMD=(
   "-DCMAKE_C_COMPILER=$CC_BIN"
   "-DCMAKE_CXX_COMPILER=$CXX_BIN"
   "-DCMAKE_SYSROOT=$("$CXX_BIN" -print-sysroot)"
-  "-DLLVM_ENABLE_PROJECTS=clang;lld;openmp"
-  "-DLLVM_ENABLE_RUNTIMES=compiler-rt"
+  "-DLLVM_ENABLE_PROJECTS=$PROJECTS"
+  "-DLLVM_ENABLE_RUNTIMES=$RUNTIMES"
   -DOPENMP_ENABLE_LIBOMPTARGET=OFF
   -DLLVM_ENABLE_ASSERTIONS=OFF
   -DLLVM_ENABLE_DUMP=OFF

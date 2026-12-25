@@ -3,7 +3,7 @@ set -e
 
 
 usage() {
-    echo "usage: $0 oregon fetch [all|acpp|dpcpp]" >&2
+    echo "usage: $0 <oregon|odyssey> fetch [all|acpp|dpcpp]" >&2
     echo "       $0 <instinct|pinwheel|mercury|phoenix|odyssey> <install|build> [all|acpp|dpcpp]" >&2
     echo "       $0 aurora build dpcpp" >&2
 }
@@ -18,7 +18,7 @@ ACTION="$2"
 REQUESTED="${3:-all}"
 
 case "$SITE:$ACTION" in
-    oregon:fetch|instinct:install|pinwheel:install|mercury:install|phoenix:install|odyssey:install|instinct:build|pinwheel:build|mercury:build|phoenix:build|odyssey:build|aurora:build) ;;
+    oregon:fetch|odyssey:fetch|instinct:install|pinwheel:install|mercury:install|phoenix:install|odyssey:install|instinct:build|pinwheel:build|mercury:build|phoenix:build|odyssey:build|aurora:build) ;;
     *) usage; exit 2 ;;
 esac
 
@@ -96,6 +96,10 @@ TOOLCHAIN_WORK_ROOT="$TOOLCHAIN_ROOT/work"
 JOBS="${JOBS:-$(nproc)}"
 if [[ "$SITE" != "aurora" ]]; then
     source "$ROOT/toolchains.lock"
+    if [[ "$GPU_BACKEND" == hip ]]; then
+        source "$ROOT/sycl/rocm-toolchains.lock"
+        LLVM_TARGETS=cpu,hip
+    fi
     export LLVM_REF
     for ref in "$LLVM_REF" "$ACPP_REF" "$DPCPP_REF"; do
         [[ "$ref" =~ ^[[:xdigit:]]{40}$ ]] || { echo "Invalid toolchain commit: $ref" >&2; exit 2; }
@@ -236,10 +240,12 @@ print_config() {
 }
 
 fetch_acpp_sources() {
-    ./sycl/fetch-source.sh https://github.com/llvm/llvm-project.git "$LLVM_SOURCE_DIR" "$LLVM_REF"
-    ./sycl/fetch-source.sh https://github.com/AdaptiveCpp/AdaptiveCpp.git "$ACPP_SOURCE_DIR" "$ACPP_REF"
-    [[ "$(git -C "$LLVM_SOURCE_DIR" rev-parse HEAD)" == "$LLVM_REF" ]]
-    [[ "$(git -C "$ACPP_SOURCE_DIR" rev-parse HEAD)" == "$ACPP_REF" ]]
+    local llvm_source="$TOOLCHAIN_SOURCE_ROOT/llvm-$LLVM_REF"
+    local acpp_source="$TOOLCHAIN_SOURCE_ROOT/adaptivecpp-$ACPP_REF"
+    ./sycl/fetch-source.sh https://github.com/llvm/llvm-project.git "$llvm_source" "$LLVM_REF"
+    ./sycl/fetch-source.sh https://github.com/AdaptiveCpp/AdaptiveCpp.git "$acpp_source" "$ACPP_REF"
+    [[ "$(git -C "$llvm_source" rev-parse HEAD)" == "$LLVM_REF" ]]
+    [[ "$(git -C "$acpp_source" rev-parse HEAD)" == "$ACPP_REF" ]]
 }
 
 fetch_dpcpp_source() {
@@ -372,7 +378,15 @@ build_dpcpp_backend() {
 
 if [[ "$ACTION" == "fetch" ]]; then
     print_config
-    if [[ "$REQUESTED" != "dpcpp" ]]; then fetch_acpp_sources; fi
+    if [[ "$REQUESTED" != "dpcpp" ]]; then
+        fetch_acpp_sources
+        if [[ "$SITE" == oregon ]]; then
+            (
+                source "$ROOT/sycl/rocm-toolchains.lock"
+                fetch_acpp_sources
+            )
+        fi
+    fi
     if [[ "$REQUESTED" != "acpp" ]]; then fetch_dpcpp_source; fi
     echo "Source download complete. Run $0 <site> install $REQUESTED on each target."
     exit 0

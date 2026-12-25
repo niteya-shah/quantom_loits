@@ -23,7 +23,7 @@ Environment overrides:
                     The cluster helper derives this from g++ on PATH.
   CUDA_PATH         CUDA toolkit root (cuda only)
   ROCM_PATH         ROCm toolkit root (hip only)
-  ACPP_EXPERIMENTAL_LLVM set to 1 to pass -DACPP_EXPERIMENTAL_LLVM=ON for LLVM >20
+  ACPP_EXPERIMENTAL_LLVM set to 1 to allow unsupported LLVM releases
 USAGE
 }
 
@@ -100,9 +100,8 @@ if [[ -x "$LLVM_CONFIG" ]]; then
     echo "LLVM $LLVM_VERSION_ACTUAL is too old for this AdaptiveCpp configuration." >&2
     exit 2
   fi
-  if [[ "$LLVM_MAJOR" =~ ^[0-9]+$ ]] && (( LLVM_MAJOR > 20 )) && [[ "${ACPP_EXPERIMENTAL_LLVM:-0}" != "1" ]]; then
-    echo "AdaptiveCpp v25.10 rejects LLVM >20 by default (found $LLVM_VERSION_ACTUAL)." >&2
-    echo "Use LLVM 20 for the supported path, or set ACPP_EXPERIMENTAL_LLVM=1 intentionally." >&2
+  if [[ "$LLVM_MAJOR" =~ ^[0-9]+$ ]] && (( LLVM_MAJOR > 22 )) && [[ "${ACPP_EXPERIMENTAL_LLVM:-0}" != "1" ]]; then
+    echo "LLVM $LLVM_VERSION_ACTUAL is outside the supported LLVM range." >&2
     exit 2
   fi
 fi
