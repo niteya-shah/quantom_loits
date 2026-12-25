@@ -113,6 +113,7 @@ DESCRIBE="$(git -C "$SOURCE" describe --always --tags 2>/dev/null || true)"
 echo "DPC++ source commit: $COMMIT${DESCRIBE:+ ($DESCRIBE)}"
 
 mkdir -p "$BUILD"
+DPCPP_LLVM_LINK="$(realpath -m "$BUILD/bin/llvm-link")"
 HOST_SYSROOT="$(realpath -e "$("$CXX_BIN" -print-sysroot)")"
 [[ -n "$HOST_SYSROOT" && -d "$HOST_SYSROOT" && "$HOST_SYSROOT" -ef "$("$CC_BIN" -print-sysroot)" ]] || {
   echo "DPC++ requires matching Conda C and C++ sysroots." >&2
@@ -162,6 +163,7 @@ CONFIGURE_CMD+=("${EXTRA_CONFIGURE[@]}")
 CONFIGURE_CMD+=(
   "-DCMAKE_SYSROOT:PATH=$HOST_SYSROOT"
   "-DHAVE_MALLINFO2:BOOL=$HAVE_MALLINFO2"
+  "-DRUNTIMES_spirv64-unknown-unknown_LIBC_LLVM_LINK:FILEPATH=$DPCPP_LLVM_LINK"
 )
 
 # The host compiler uses Conda's flags; device runtimes must not inherit them.
@@ -295,7 +297,16 @@ if [[ ! -s "$BUILTINS_BC" ]]; then
   echo "Missing SPIR-V builtins bitcode: $BUILTINS_BC" >&2
   exit 2
 fi
-"$BUILD/bin/llvm-link" "$BUILTINS_BC" -o /dev/null
+"$DPCPP_LLVM_LINK" "$BUILTINS_BC" -o /dev/null
+
+"${BUILD_ENV[@]}" cmake --build "$BUILD" \
+  --target runtimes-spirv64-unknown-unknown-configure --parallel "$JOBS"
+RUNTIME_CACHE="$BUILD/runtimes/runtimes-spirv64-unknown-unknown-bins/CMakeCache.txt"
+RUNTIME_LLVM_LINK="$(sed -n 's/^LIBC_LLVM_LINK:[^=]*=//p' "$RUNTIME_CACHE")"
+if [[ -z "$RUNTIME_LLVM_LINK" || ! "$RUNTIME_LLVM_LINK" -ef "$DPCPP_LLVM_LINK" ]]; then
+  echo "SPIR-V libc must use DPC++ llvm-link, not $RUNTIME_LLVM_LINK" >&2
+  exit 2
+fi
 
 COMPILE_CMD=(
   python "$SOURCE/buildbot/compile.py"
