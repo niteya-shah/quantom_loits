@@ -48,12 +48,14 @@ if [[ "$KIND" == "torch" ]]; then
     )
     case "$TARGET" in
         cuda)
-            channels=(-c nvidia/label/cuda-12.9.0 -c conda-forge)
+            channels=(-c nvidia/label/cuda-12.9.0 -c nvidia/label/cuda-12.9.2 -c conda-forge)
             packages+=(
                 cuda-nvcc=12.9.41 cuda-cudart-dev=12.9.37
+                cuda-crt-dev_linux-64=12.9.41
                 cuda-driver-dev_linux-64=12.9.37
                 cuda-cupti-dev=12.9.19 cuda-nvrtc-dev=12.9.41
                 cuda-nvtx=12.9.19 cuda-nvml-dev=12.9.40
+                cuda-cccl=12.9.27 libcurand-dev=10.3.10.19
             )
             ;;
         hip)
@@ -85,7 +87,10 @@ case "$KIND" in
                 exit 2
             fi
         done
-        if [[ "$TARGET" == hip ]]; then
+        if [[ "$TARGET" == cuda ]]; then
+            source "$ROOT/sycl/cuda-includes.sh"
+            cuda_include_flags "$CONDA_PREFIX"
+        elif [[ "$TARGET" == hip ]]; then
             bash "$ROOT/scripts/check-rocm.sh"
         fi
         case "$TARGET" in

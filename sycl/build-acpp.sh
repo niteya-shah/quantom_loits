@@ -48,7 +48,12 @@ case "$MODE" in
   cuda)
     [[ -n "$ARCH" ]] || { echo "CUDA architecture is required, e.g. sm_90" >&2; usage; exit 2; }
     TARGETS="cuda:$ARCH"
-    [[ -z "${CUDA_PATH:-}" ]] || BACKEND_FLAGS+=("--acpp-cuda-path=$CUDA_PATH")
+    source "$HERE/cuda-includes.sh"
+    cuda_isolate_environment
+    cuda_include_flags "$CUDA_PATH"
+    BACKEND_FLAGS+=("--acpp-cuda-path=$CUDA_PATH" "${CUDA_INCLUDE_FLAGS[@]}")
+    BACKEND_FLAGS+=('--acpp-cuda-cxx-flags=-U__FLOAT128__ -U__SIZEOF_FLOAT128__ -isystem $ACPP_PATH/include/AdaptiveCpp/hipSYCL/std/hiplike')
+    BACKEND_FLAGS+=("--acpp-cuda-link-line=-L$CUDA_LIBRARY_DIR -Wl,-rpath,$CUDA_LIBRARY_DIR -lcudart")
     TORCH_DEVICE="cuda"
     ;;
   hip)

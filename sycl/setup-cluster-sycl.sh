@@ -179,8 +179,9 @@ configure_environment() {
 
     case "$GPU_BACKEND" in
         cuda)
-            export CUDA_PATH="$CONDA_PREFIX" CUDA_HOME="$CONDA_PREFIX"
-            [[ -x "$CUDA_PATH/bin/nvcc" ]] || { echo "CUDA toolkit missing from $CONDA_PREFIX" >&2; exit 2; }
+            source "$ROOT/sycl/cuda-includes.sh"
+            cuda_isolate_environment
+            cuda_include_flags "$CUDA_PATH"
             ;;
         hip)
             export ROCM_PATH="$CONDA_PREFIX" ROCM_HOME="$CONDA_PREFIX"

@@ -65,8 +65,10 @@ case "$MODE" in
     CXX="$(resolve_cxx "${DPCPP_CUDA_CXX:-}" clang++)"
     TARGET="nvptx64-nvidia-cuda"
     TARGET_FLAGS=(-fsycl -fsycl-targets="$TARGET" -Xsycl-target-backend "--cuda-gpu-arch=$ARCH")
-    CUDA_ROOT="${DPCPP_CUDA_PATH:-${CUDA_PATH:-}}"
-    [[ -z "$CUDA_ROOT" ]] || TARGET_FLAGS+=("--cuda-path=$CUDA_ROOT")
+    source "$HERE/cuda-includes.sh"
+    cuda_isolate_environment
+    cuda_include_flags "$CUDA_PATH"
+    TARGET_FLAGS+=("--cuda-path=$CUDA_PATH" "${CUDA_INCLUDE_FLAGS[@]}")
     TORCH_DEVICE="cuda"
     ;;
   hip)

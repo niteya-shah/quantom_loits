@@ -87,9 +87,10 @@ for target in "${REQUESTED_TARGETS[@]}"; do
   esac
 done
 
-if (( WANT_CUDA )) && [[ -n "${CUDA_PATH:-}" && ! -d "$CUDA_PATH" ]]; then
-  echo "CUDA_PATH does not exist: $CUDA_PATH" >&2
-  exit 2
+if (( WANT_CUDA )); then
+  source "$(dirname "${BASH_SOURCE[0]}")/cuda-includes.sh"
+  cuda_isolate_environment
+  cuda_include_flags "$CUDA_PATH"
 fi
 if (( WANT_HIP )) && [[ -n "${ROCM_PATH:-}" && ! -d "$ROCM_PATH" ]]; then
   echo "ROCM_PATH does not exist: $ROCM_PATH" >&2

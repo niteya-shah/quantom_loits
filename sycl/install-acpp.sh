@@ -52,7 +52,11 @@ BUILD="$WORK_ROOT/build"
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "ACPP_JOBS must be a positive integer" >&2; exit 2; }
 case "$TARGET" in
   cpu) ;;
-  cuda) [[ -d "${CUDA_PATH:-}" ]] || { echo "CUDA_PATH must point to the CUDA toolkit" >&2; exit 2; } ;;
+  cuda)
+    source "$(dirname "${BASH_SOURCE[0]}")/cuda-includes.sh"
+    cuda_isolate_environment
+    cuda_include_flags "$CUDA_PATH"
+    ;;
   hip) [[ -d "${ROCM_PATH:-}" ]] || { echo "ROCM_PATH must point to the ROCm toolkit" >&2; exit 2; } ;;
   *) echo "Invalid AdaptiveCpp target: $TARGET" >&2; exit 2 ;;
 esac
@@ -195,7 +199,18 @@ CMAKE_CMD+=(
   -DWITH_LEVEL_ZERO_BACKEND=OFF
   -DWITH_VULKAN_BACKEND=OFF
 )
-if [[ "$TARGET" == "cuda" ]]; then CMAKE_CMD+=("-DCUDA_TOOLKIT_ROOT_DIR=$CUDA_PATH"); fi
+if [[ "$TARGET" == "cuda" ]]; then
+  printf '#include <cuda_runtime.h>\n__global__ void probe() {}\n' | \
+    "$LLVM_CLANGXX" "${driver_args[@]}" "--cuda-path=$CUDA_PATH" --cuda-gpu-arch=sm_90 \
+    "${CUDA_INCLUDE_FLAGS[@]}" -x cuda -c - -o "$BUILD/quantom-cuda-check.o"
+  rm -f "$BUILD/quantom-cuda-check.o"
+  CMAKE_CMD+=(
+    "-DCUDA_TOOLKIT_ROOT_DIR=$CUDA_PATH"
+    "-DCUDA_NVCC_EXECUTABLE=$CUDA_PATH/bin/nvcc"
+    "-DCUDA_TOOLKIT_INCLUDE=$CUDA_HEADER_DIR"
+    "-DCUDA_CUDART_LIBRARY=$CUDA_LIBRARY_DIR/libcudart.so"
+  )
+fi
 if [[ "$TARGET" == "hip" ]]; then
   bash "$(dirname "${BASH_SOURCE[0]}")/../scripts/check-rocm.sh" "$LLVM_CLANGXX"
   CMAKE_CMD+=("-DROCM_PATH=$ROCM_PATH")
