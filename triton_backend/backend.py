@@ -1,13 +1,20 @@
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 
 import torch
 from torch import nn
+from triton.backends import backends
+from triton.runtime import driver
 
 from .kernels import _EPSILON, _backward_impl, _forward_impl, _philox_uniform
 
 
 def availability(device: torch.device | str = "cpu") -> tuple[bool, str]:
     device = torch.device(device)
+    if device.type == "cpu":
+        backend = backends.get("cpu")
+        if backend is not None and backend.driver.is_active():
+            return True, ""
+        return False, "Triton CPU backend is not installed"
     if device.type == "cuda":
         return (True, "") if torch.cuda.is_available() else (
             False,
@@ -16,11 +23,26 @@ def availability(device: torch.device | str = "cpu") -> tuple[bool, str]:
     if device.type == "xpu":
         available = hasattr(torch, "xpu") and torch.xpu.is_available()
         return (True, "") if available else (False, "PyTorch XPU is not available")
-    return False, "Triton backend is GPU-only (cuda/ROCm or xpu)"
+    return False, f"unsupported Triton device {device.type!r}"
+
+
+@contextmanager
+def _cpu_device_guard():
+    previous = driver.active
+    if previous.get_current_target().backend == "cpu":
+        yield
+        return
+    driver.set_active_to_cpu()
+    try:
+        yield
+    finally:
+        driver.set_active(previous)
 
 
 def _device_guard(device: torch.device | str):
     device = torch.device(device)
+    if device.type == "cpu":
+        return _cpu_device_guard()
     if device.type == "cuda":
         return torch.cuda.device(device)
     if device.type == "xpu":

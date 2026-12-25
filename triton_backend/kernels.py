@@ -16,6 +16,8 @@ _SCAN_BLOCK: int = 256
 
 
 def _synchronize_current_device():
+    if triton.runtime.driver.active.get_current_target().backend == "cpu":
+        return
     if torch.cuda.is_available():
         torch.cuda.synchronize()
     elif hasattr(torch, "xpu") and torch.xpu.is_available():

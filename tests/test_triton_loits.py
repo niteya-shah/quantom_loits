@@ -7,12 +7,17 @@ pytest.importorskip("triton")
 
 from pytorch.loits import TorchLOITSCore
 from pytorch.theory import TorchProxyTheoryLite
-from triton_backend.backend import TritonLOITS, _philox_uniform
+from triton_backend.backend import TritonLOITS, _device_guard, _philox_uniform, availability
 
 
 def triton_device():
     requested = os.environ.get("QUANTOM_TRITON_TEST_DEVICE")
     if requested is not None:
+        if requested == "cpu":
+            available, reason = availability("cpu")
+            if not available:
+                pytest.fail(reason)
+            return torch.device("cpu")
         if requested == "cuda":
             if not torch.cuda.is_available():
                 pytest.skip("PyTorch CUDA/ROCm device is not available")
@@ -29,7 +34,16 @@ def triton_device():
         return torch.device("cuda")
     if hasattr(torch, "xpu") and torch.xpu.is_available():
         return torch.device("xpu")
-    pytest.skip("no Triton-capable GPU is available")
+    if availability("cpu")[0]:
+        return torch.device("cpu")
+    pytest.skip("no Triton-capable device is available")
+
+
+@pytest.fixture
+def device():
+    selected = triton_device()
+    with _device_guard(selected):
+        yield selected
 
 
 def sync(device):
@@ -77,8 +91,7 @@ def torch_with_samples(outputs, n_events, u_x, u_q):
     return core.stream_compaction(x, q2, mask)
 
 
-def test_triton_philox4x32_10_known_answer():
-    device = triton_device()
+def test_triton_philox4x32_10_known_answer(device):
     samples = _philox_uniform(4, seed=0, stream=0, device=device)
     sync(device)
 
@@ -92,8 +105,7 @@ def test_triton_philox4x32_10_known_answer():
 
 
 @pytest.mark.parametrize("k", [4, 5, 7, 10, 16, 32])
-def test_triton_forward_and_reverse_vjp_match_torch_for_same_samples(k):
-    device = triton_device()
+def test_triton_forward_and_reverse_vjp_match_torch_for_same_samples(k, device):
     seed = 23
     n_events = 257
     torch.manual_seed(seed)
@@ -144,8 +156,7 @@ def test_triton_forward_and_reverse_vjp_match_torch_for_same_samples(k):
     )
 
 
-def test_triton_public_autograd_path_is_float64():
-    device = triton_device()
+def test_triton_public_autograd_path_is_float64(device):
     torch.manual_seed(17)
 
     theory = make_theory(device)

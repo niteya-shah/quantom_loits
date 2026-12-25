@@ -210,6 +210,25 @@ The comparison holds the random samples and upstream gradient fixed between
 PyTorch and the selected native backend. SYCL requires both an explicit
 `QUANTOM_SYCL_VARIANT` and an explicit `--device`.
 
+### Triton CPU
+
+Install the experimental CPU backend in a separate micromamba environment.
+Use the exact Triton CPU commit used for the experiments:
+
+```bash
+bash triton_backend/install-cpu.sh <commit>
+micromamba activate quantom_triton_cpu
+export TRITON_HOME="$CONDA_PREFIX/.triton"
+export TRITON_CACHE_DIR="$TRITON_HOME/cache"
+export TRITON_DEFAULT_BACKEND=cpu
+export PYTHONNOUSERSITE=1
+make test-triton-cpu
+```
+
+The installer records the selected source commit and resolved dependencies.
+The CPU tests reuse the existing Philox, forward, reverse-VJP and public
+autograd correctness tests. The regular GPU Triton installation is unchanged.
+
 ## Training benchmark
 
 Examples:

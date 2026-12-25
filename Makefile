@@ -29,7 +29,7 @@ DPCPP_JOBS ?= $(JOBS)
 .PHONY: all \
         build build-all build-cpp build-openmp \
         install-llvm install-acpp install-dpcpp build-sycl-acpp build-sycl-dpcpp rebuild-sycl-binding list-sycl-builds \
-        test test-pytorch test-cpp test-openmp test-sycl test-rng \
+        test test-pytorch test-cpp test-openmp test-sycl test-rng test-triton test-triton-cpu \
         benchmark profile list-backends compile-check \
         plots plot-cpu plot-gpu plot-ss plot-ws \
         clean clean-cpp clean-openmp clean-sycl clean-results
@@ -126,6 +126,13 @@ test-openmp:
 test-sycl:
 	@test -n "$${QUANTOM_SYCL_VARIANT:-}" || { echo "QUANTOM_SYCL_VARIANT must be set explicitly" >&2; exit 2; }
 	$(PYTHON) -m pytest -q tests/test_sycl_loits.py
+
+test-triton:
+	$(PYTHON) -m pytest -q tests/test_triton_loits.py
+
+test-triton-cpu:
+	TRITON_DEFAULT_BACKEND=cpu $(PYTHON) -c 'from triton.backends import backends; assert "cpu" in backends, "Triton CPU is not installed"'
+	TRITON_DEFAULT_BACKEND=cpu QUANTOM_TRITON_TEST_DEVICE=cpu $(PYTHON) -m pytest -q tests/test_triton_loits.py
 
 test-rng:
 	$(PYTHON) -m pytest -q tests/test_native_rng.py
