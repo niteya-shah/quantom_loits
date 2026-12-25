@@ -136,6 +136,17 @@ if (( WANT_HIP )) && [[ -n "${ROCM_PATH:-}" ]]; then
 fi
 CONFIGURE_CMD+=("${EXTRA_CONFIGURE[@]}")
 
+# The host compiler uses Conda's flags; device runtimes must not inherit them.
+device_scopes=(BUILTINS_spirv64-unknown-unknown RUNTIMES_spirv64-unknown-unknown)
+if (( WANT_CPU )); then device_scopes+=(RUNTIMES_native_cpu); fi
+if (( WANT_CUDA )); then device_scopes+=(RUNTIMES_nvptx64-nvidia-cuda); fi
+if (( WANT_HIP )); then device_scopes+=(RUNTIMES_amdgcn-amd-amdhsa-llvm); fi
+for scope in "${device_scopes[@]}"; do
+  for kind in C CXX ASM EXE_LINKER SHARED_LINKER MODULE_LINKER STATIC_LINKER; do
+    CONFIGURE_CMD+=("-D${scope}_CMAKE_${kind}_FLAGS:STRING=")
+  done
+done
+
 printf 'Configuring DPC++:'
 printf ' %q' "${CONFIGURE_CMD[@]}"
 printf '\n'
@@ -206,6 +217,19 @@ elif (( configure_status != 0 )); then
   exit "$configure_status"
 fi
 
+# The explicit device cache options reset previously configured runtimes.
+# Prevent fresh external projects from importing host-only activation flags.
+BUILD_ENV=(env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u ASMFLAGS -u LDFLAGS
+           -u CPATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH -u LIBRARY_PATH
+           "CC=$CC_BIN" "CXX=$CXX_BIN")
+"${BUILD_ENV[@]}" cmake --build "$BUILD" \
+  --target builtins-spirv64-unknown-unknown-configure --parallel "$JOBS"
+BUILTINS_CACHE="$BUILD/runtimes/builtins-spirv64-unknown-unknown-bins/CMakeCache.txt"
+if ! grep -Fxq 'CMAKE_C_FLAGS:STRING=' "$BUILTINS_CACHE"; then
+  echo "SPIR-V builtins retained host C compiler flags: $BUILTINS_CACHE" >&2
+  exit 2
+fi
+
 COMPILE_CMD=(
   python "$SOURCE/buildbot/compile.py"
   -o "$BUILD"
@@ -214,7 +238,7 @@ COMPILE_CMD=(
 printf 'Building DPC++:'
 printf ' %q' "${COMPILE_CMD[@]}"
 printf '\n'
-CC="$CC_BIN" CXX="$CXX_BIN" "${COMPILE_CMD[@]}"
+"${BUILD_ENV[@]}" "${COMPILE_CMD[@]}"
 
 for required in "$BUILD/bin/clang" "$BUILD/bin/clang++"; do
   [[ -x "$required" ]] || { echo "DPC++ build missing required compiler: $required" >&2; exit 1; }
@@ -226,6 +250,7 @@ if ! compgen -G "$BUILD/lib/libsycl.so*" >/dev/null; then
 fi
 
 cat > "$BUILD/quantom-dpcpp-info.txt" <<INFO
+build_profile=conda-device-flags-v1
 ref=${REF:-sycl}
 commit=$COMMIT
 targets=$TARGET_SPEC
