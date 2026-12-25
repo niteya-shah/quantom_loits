@@ -53,7 +53,7 @@ if [[ "$KIND" == "torch" ]]; then
                 cuda-nvcc=12.9.41 cuda-cudart-dev=12.9.37
                 cuda-driver-dev_linux-64=12.9.37
                 cuda-cupti-dev=12.9.19 cuda-nvrtc-dev=12.9.41
-                cuda-nvtx=12.9.19
+                cuda-nvtx=12.9.19 cuda-nvml-dev=12.9.40
             )
             ;;
         hip)
