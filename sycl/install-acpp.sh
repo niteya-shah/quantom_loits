@@ -169,13 +169,15 @@ if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
   GCC_DRIVER_FLAG+=" --sysroot=$ACPP_GCC_SYSROOT"
 fi
 COMPILE_FLAGS="$GCC_DRIVER_FLAG -isystem \"$CONDA_PREFIX/include\""
-LINK_FLAGS="$GCC_DRIVER_FLAG -L\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$CONDA_PREFIX/lib\" -Wl,-rpath-link,\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$LLVM_PREFIX/lib\" -Wl,-rpath-link,\"$LLVM_PREFIX/lib\" -L\"$LLVM_OMP_DIR\" -Wl,-rpath,\"$LLVM_OMP_DIR\" -Wl,-rpath-link,\"$LLVM_OMP_DIR\""
+LINK_FLAGS="$GCC_DRIVER_FLAG -L\"$LLVM_OMP_DIR\" -Wl,-rpath,\"$LLVM_OMP_DIR\" -Wl,-rpath-link,\"$LLVM_OMP_DIR\" -L\"$LLVM_PREFIX/lib\" -Wl,-rpath,\"$LLVM_PREFIX/lib\" -Wl,-rpath-link,\"$LLVM_PREFIX/lib\" -L\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$CONDA_PREFIX/lib\" -Wl,-rpath-link,\"$CONDA_PREFIX/lib\""
 CMAKE_CMD+=(
   "-DCMAKE_C_FLAGS=$COMPILE_FLAGS"
   "-DCMAKE_CXX_FLAGS=$COMPILE_FLAGS"
   "-DCMAKE_EXE_LINKER_FLAGS=$LINK_FLAGS"
   "-DCMAKE_SHARED_LINKER_FLAGS=$LINK_FLAGS"
   "-DCMAKE_MODULE_LINKER_FLAGS=$LINK_FLAGS"
+  "-DOpenMP_omp_LIBRARY:FILEPATH=$LIBOMP"
+  "-DOpenMP_libomp_LIBRARY:FILEPATH=$LIBOMP"
 )
 
 if [[ "${ACPP_EXPERIMENTAL_LLVM:-0}" == "1" ]]; then
