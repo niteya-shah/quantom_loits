@@ -135,6 +135,7 @@ CMAKE_CMD=(
   "-DCMAKE_INSTALL_PREFIX=$PREFIX"
   "-DCMAKE_C_COMPILER=$CC_BIN"
   "-DCMAKE_CXX_COMPILER=$CXX_BIN"
+  "-DCMAKE_SYSROOT=$("$CXX_BIN" -print-sysroot)"
   "-DLLVM_ENABLE_PROJECTS=clang;lld;openmp"
   "-DLLVM_ENABLE_RUNTIMES=compiler-rt"
   -DOPENMP_ENABLE_LIBOMPTARGET=OFF
@@ -199,6 +200,7 @@ cmake --build "$BUILD" --target install --parallel "$JOBS"
 for required in \
   "$PREFIX/bin/clang" \
   "$PREFIX/bin/clang++" \
+  "$PREFIX/bin/llvm-config" \
   "$PREFIX/bin/ld.lld" \
   "$PREFIX/lib/cmake/llvm/LLVMConfig.cmake" \
   "$PREFIX/lib/cmake/clang/ClangConfig.cmake"; do
@@ -220,6 +222,10 @@ for artifact in "$PREFIX/lib/libLLVM.so" "$PREFIX/bin/clang" "$PREFIX/lib/libcla
   fi
 done
 
+"$PREFIX/bin/llvm-config" --version
+"$PREFIX/bin/clang++" --version
+"$PREFIX/bin/ld.lld" --version
+
 cat > "$PREFIX/quantom-llvm-info.txt" <<INFO
 build_profile=conda-minimal-v2
 version=$VERSION
@@ -229,6 +235,8 @@ requested_targets=$TARGET_SPEC
 llvm_targets=$LLVM_TARGETS_CMAKE
 host_cc=$CC_BIN
 host_cxx=$CXX_BIN
+host_glibc=$(getconf GNU_LIBC_VERSION)
+gcc_sysroot=$("$CXX_BIN" -print-sysroot)
 INFO
 
 echo

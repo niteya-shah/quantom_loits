@@ -25,7 +25,7 @@ on all machines. If choosing a specific DPC++ or Triton CPU commit, set
 commits must pass the correctness tests before the campaign. Commit the lock
 with the source.
 
-The installers default to Torch 2.13.0 and JAX 0.12.2, with GCC 13
+The installers default to Torch 2.13.0 and JAX 0.12.2, with GCC 13, a glibc 2.28 sysroot,
 and native development dependencies (including libnuma) in each Torch environment. CUDA 12.9
 and ROCm 7.2.4 development packages are installed only on the corresponding
 GPU sites. The CUDA environment installs the pinned compiler, runtime and
@@ -58,9 +58,11 @@ Instinct and Pinwheel share CPU toolchains; Mercury and Phoenix share CUDA
 toolchains. DPC++ keeps Conda host compiler flags separate from its SPIR-V and
 GPU runtime builds, and validates the SPIR-V builtins bitcode before deploying
 the toolchain. Use the same absolute shared `TOOLCHAIN_ROOT` on each system.
-The `install` step reuses completed toolchains, and `build` compiles only
-LOITS and its PyTorch bindings. Source downloads are unchanged. Conda builds
-use a new prefix to avoid mixing build caches from different host compilers.
+The `install` step reuses completed toolchains only if their compiler
+executables run on the current host. New installations use a host-glibc
+subdirectory; incompatible cached binaries are rebuilt there without touching
+existing installations. The `build` step compiles only LOITS and its PyTorch
+bindings. Pinned source downloads remain shared.
 
 ### CPU: Instinct or Pinwheel
 

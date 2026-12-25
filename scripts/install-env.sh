@@ -42,7 +42,7 @@ packages=(python=3.12 pip setuptools wheel ninja cmake=3.31 pytest matplotlib)
 channels=(-c conda-forge)
 if [[ "$KIND" == "torch" ]]; then
     packages+=(
-        gcc_linux-64=13 gxx_linux-64=13 gcc=13 gxx=13
+        gcc_linux-64=13 gxx_linux-64=13 gcc=13 gxx=13 sysroot_linux-64=2.28
         make git pkg-config libboost-devel=1.88 'libhwloc=*=*default*'
         libnuma=2.0.18 zlib zstd libxml2-devel libffi pyyaml jinja2
     )

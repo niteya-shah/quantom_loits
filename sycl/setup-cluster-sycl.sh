@@ -114,15 +114,21 @@ fi
 mkdir -p "$TOOLCHAIN_ROOT" "$TOOLCHAIN_SOURCE_ROOT" "$TOOLCHAIN_WORK_ROOT"
 
 SHARED_ROOT="$TOOLCHAIN_ROOT/oregon/conda"
-mkdir -p "$SHARED_ROOT"
+LOCK_ROOT="$SHARED_ROOT"
+SHARED_WORK_ROOT="$TOOLCHAIN_WORK_ROOT/oregon/conda"
+mkdir -p "$LOCK_ROOT"
 
-LLVM_PREFIX="$SHARED_ROOT/llvm-$LLVM_REF"
-ACPP_PREFIX="$SHARED_ROOT/$GPU_BACKEND/adaptivecpp-$ACPP_REF-llvm-$LLVM_REF"
-DPCPP_PREFIX="$SHARED_ROOT/$GPU_BACKEND/dpcpp-$DPCPP_REF"
+set_toolchain_paths() {
+    LLVM_PREFIX="$SHARED_ROOT/llvm-$LLVM_REF"
+    ACPP_PREFIX="$SHARED_ROOT/$GPU_BACKEND/adaptivecpp-$ACPP_REF-llvm-$LLVM_REF"
+    DPCPP_PREFIX="$SHARED_ROOT/$GPU_BACKEND/dpcpp-$DPCPP_REF"
 
-export LLVM_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/conda/llvm-$LLVM_REF"
-export ACPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/conda/$GPU_BACKEND/acpp-$ACPP_REF-llvm-$LLVM_REF"
-export DPCPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/conda/$GPU_BACKEND/dpcpp-$DPCPP_REF"
+    export LLVM_WORKDIR="$SHARED_WORK_ROOT/llvm-$LLVM_REF"
+    export ACPP_WORKDIR="$SHARED_WORK_ROOT/$GPU_BACKEND/acpp-$ACPP_REF-llvm-$LLVM_REF"
+    export DPCPP_WORKDIR="$SHARED_WORK_ROOT/$GPU_BACKEND/dpcpp-$DPCPP_REF"
+}
+
+set_toolchain_paths
 
 export LLVM_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/llvm-$LLVM_REF"
 export ACPP_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/adaptivecpp-$ACPP_REF"
@@ -160,6 +166,17 @@ configure_environment() {
         exit 2
     fi
 
+    (
+        probe_dir="$(mktemp -d)" || exit
+        trap 'rm -rf "$probe_dir"' EXIT
+        printf '#include <iostream>\nint main() { return std::cin.bad(); }\n' | \
+            "$CXX" -x c++ - -o "$probe_dir/probe" || exit
+        "$probe_dir/probe"
+    ) || {
+        echo "Conda host compiler cannot produce a runnable binary on this system. Check glibc and sysroot_linux-64." >&2
+        exit 2
+    }
+
     case "$GPU_BACKEND" in
         cuda)
             export CUDA_PATH="$CONDA_PREFIX" CUDA_HOME="$CONDA_PREFIX"
@@ -185,6 +202,7 @@ print_config() {
     echo "requested:           $REQUESTED"
     echo "backend:             $GPU_BACKEND"
     [[ -z "$GPU_ARCH" ]] || echo "architecture:        $GPU_ARCH"
+    [[ -z "${HOST_GLIBC:-}" ]] || echo "host glibc:          $HOST_GLIBC"
     echo "toolchain root:      $TOOLCHAIN_ROOT"
     echo "source root:         $TOOLCHAIN_SOURCE_ROOT"
     echo "work root:           $TOOLCHAIN_WORK_ROOT"
@@ -241,7 +259,10 @@ llvm_ready() {
        -f "$LLVM_PREFIX/quantom-llvm-info.txt" ]] &&
         grep -Fxq "build_profile=conda-minimal-v2" "$LLVM_PREFIX/quantom-llvm-info.txt" &&
         grep -Fxq "commit=$LLVM_REF" "$LLVM_PREFIX/quantom-llvm-info.txt" &&
-        grep -Fxq "requested_targets=$LLVM_TARGETS" "$LLVM_PREFIX/quantom-llvm-info.txt"
+        grep -Fxq "requested_targets=$LLVM_TARGETS" "$LLVM_PREFIX/quantom-llvm-info.txt" &&
+        "$LLVM_PREFIX/bin/llvm-config" --version >/dev/null 2>&1 &&
+        "$LLVM_PREFIX/bin/clang++" --version >/dev/null 2>&1 &&
+        "$LLVM_PREFIX/bin/ld.lld" --version >/dev/null 2>&1
 }
 
 acpp_ready() {
@@ -257,7 +278,30 @@ dpcpp_ready() {
        -f "$DPCPP_PREFIX/quantom-dpcpp-info.txt" ]] &&
         grep -Fxq "build_profile=conda-device-flags-v2" "$DPCPP_PREFIX/quantom-dpcpp-info.txt" &&
         grep -Fxq "commit=$DPCPP_REF" "$DPCPP_PREFIX/quantom-dpcpp-info.txt" &&
-        grep -Fxq "targets=$DPCPP_TARGETS" "$DPCPP_PREFIX/quantom-dpcpp-info.txt"
+        grep -Fxq "targets=$DPCPP_TARGETS" "$DPCPP_PREFIX/quantom-dpcpp-info.txt" &&
+        "$DPCPP_PREFIX/bin/clang++" --version >/dev/null 2>&1
+}
+
+select_build_root() {
+    [[ "$SITE" != aurora ]] || return 0
+    HOST_GLIBC="$(getconf GNU_LIBC_VERSION)"
+    HOST_GLIBC="${HOST_GLIBC#glibc }"
+    [[ "$HOST_GLIBC" =~ ^[0-9]+\.[0-9]+$ ]] || {
+        echo "Cannot determine the host glibc version: $HOST_GLIBC" >&2
+        exit 2
+    }
+
+    local abi_root="$LOCK_ROOT/glibc-$HOST_GLIBC"
+    if [[ -d "$abi_root" ]] || ! llvm_ready ||
+       { [[ -f "$DPCPP_PREFIX/quantom-dpcpp-info.txt" ]] && ! dpcpp_ready; }; then
+        if [[ -x "$LLVM_PREFIX/bin/llvm-config" ]] && ! llvm_ready; then
+            echo "Existing LLVM is not usable on this host; selecting $abi_root."
+        fi
+        SHARED_ROOT="$abi_root"
+        SHARED_WORK_ROOT="$TOOLCHAIN_WORK_ROOT/oregon/conda/glibc-$HOST_GLIBC"
+        mkdir -p "$SHARED_ROOT"
+        set_toolchain_paths
+    fi
 }
 
 install_llvm_for_acpp() {
@@ -334,11 +378,12 @@ if [[ "$ACTION" == "fetch" ]]; then
 fi
 
 configure_environment
+select_build_root
 print_config
 
 if [[ "$ACTION" == "install" ]]; then
     # Serialize shared builds across Oregon nodes.
-    exec 9>"$SHARED_ROOT/.install.lock"
+    exec 9>"$LOCK_ROOT/.install.lock"
     flock 9
     if [[ "$REQUESTED" != "dpcpp" ]]; then
         install_llvm_for_acpp
