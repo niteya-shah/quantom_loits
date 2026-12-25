@@ -6,6 +6,7 @@ SITE="${1:?Usage: install-env.sh <site> <torch|jax|metrics>}"
 KIND="${2:?Specify torch, jax, or metrics}"
 TORCH_VERSION="${TORCH_VERSION:-2.13.0}"
 JAX_VERSION="${JAX_VERSION:-0.12.2}"
+DPCPP_VERSION="${DPCPP_VERSION:-2026.1.1}"
 case "$SITE" in
     pinwheel|instinct|cpu) TARGET=cpu ;;
     mercury|phoenix) TARGET=cuda ;;
@@ -27,10 +28,30 @@ fi
 
 mkdir -p "$(dirname "$PREFIX")"
 eval "$(micromamba shell hook --shell bash)"
+packages=(python=3.12 pip setuptools wheel ninja cmake=3.31 pytest matplotlib)
+channels=(-c conda-forge)
+if [[ "$KIND" == "torch" ]]; then
+    packages+=(
+        gcc_linux-64=13 gxx_linux-64=13 gcc=13 gxx=13
+        make git pkg-config libboost-devel=1.88 'libhwloc=*=*default*'
+        zlib zstd libxml2-devel libffi pyyaml jinja2
+    )
+    case "$TARGET" in
+        cuda)
+            channels=(-c nvidia/label/cuda-12.9.0 -c conda-forge)
+            packages+=(cuda-toolkit=12.9.0)
+            ;;
+        hip)
+            packages+=(hipcc=7.2.4 hip-devel=7.2.4 hip-runtime-amd=7.2.4
+                       rocm-device-libs=7.2.4 hip-rocm-clang_linux-64=7.2.4)
+            ;;
+        xpu) packages+=("dpcpp_impl_linux-64=$DPCPP_VERSION") ;;
+    esac
+fi
 if [[ -n "${CONDA_LOCK:-}" ]]; then
     micromamba create -y -p "$PREFIX" --file "$CONDA_LOCK"
 else
-    micromamba create -y -p "$PREFIX" -c conda-forge python=3.12 pip setuptools wheel ninja cmake pytest matplotlib
+    micromamba create -y -p "$PREFIX" --override-channels --strict-channel-priority "${channels[@]}" "${packages[@]}"
 fi
 micromamba activate "$PREFIX"
 export PYTHONNOUSERSITE=1
@@ -56,13 +77,20 @@ case "$KIND" in
         if [[ -n "${TRITON_WHEEL:-}" ]]; then
             python -m pip install "$TRITON_WHEEL"
         fi
-        python -c 'import torch; print(torch.__version__, torch.version.cuda, torch.version.hip)'
+        python -c 'import torch, yaml; print(torch.__version__, torch.version.cuda, torch.version.hip)'
+        test -x "$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-gcc"
+        test -x "$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-g++"
+        case "$TARGET" in
+            cuda) test -x "$CONDA_PREFIX/bin/nvcc" ;;
+            hip) test -x "$CONDA_PREFIX/bin/hipcc" ;;
+            xpu) test -x "$CONDA_PREFIX/bin/icpx" ;;
+        esac
         ;;
     jax)
         case "$TARGET" in
             cpu) SPEC="jax==$JAX_VERSION" ;;
             cuda) SPEC="jax[cuda12]==$JAX_VERSION" ;;
-            hip) SPEC="jax[rocm7-local]==$JAX_VERSION" ;;
+            hip) SPEC="jax[rocm7-device-gfx942]==$JAX_VERSION" ;;
             xpu) SPEC="jax[oneapi]==$JAX_VERSION" ;;
         esac
         INDEX_ARGS=()
@@ -78,6 +106,9 @@ case "$KIND" in
             python -m pip install "${INDEX_ARGS[@]}" "${JAX_SPEC:-$SPEC}"
         fi
         python -c 'import jax; print(jax.__version__)'
+        if [[ "$TARGET" == "hip" ]]; then
+            python -c 'import importlib.metadata as m; print(m.version("jax-rocm7-plugin")); print(m.version("jax-rocm7-pjrt"))'
+        fi
         ;;
     metrics)
         if [[ -n "${PIP_LOCK:-}" ]]; then
@@ -92,6 +123,6 @@ python -m pip check
 micromamba list --explicit > "$CONDA_PREFIX/quantom-conda-lock.txt"
 python -m pip freeze > "$CONDA_PREFIX/quantom-pip-lock.txt"
 printf '%s\n' "SITE=$SITE" "KIND=$KIND" "TARGET=$TARGET" "TORCH_VERSION=$TORCH_VERSION" \
-    "JAX_VERSION=$JAX_VERSION" "TORCH_INDEX_URL=${TORCH_INDEX_URL:-${INDEX:-}}" \
+    "JAX_VERSION=$JAX_VERSION" "DPCPP_VERSION=$DPCPP_VERSION" "TORCH_INDEX_URL=${TORCH_INDEX_URL:-${INDEX:-}}" \
     "JAX_SPEC=${JAX_SPEC:-${SPEC:-}}" > "$CONDA_PREFIX/quantom-install.txt"
 echo "Environment: $PREFIX"

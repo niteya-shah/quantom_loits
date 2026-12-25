@@ -155,6 +155,9 @@ CMAKE_CMD=(
 # all come from the intended host GCC.
 if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
   GCC_DRIVER_FLAG="--gcc-install-dir=$ACPP_GCC_INSTALL_DIR"
+  if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
+    GCC_DRIVER_FLAG+=" --sysroot=$ACPP_GCC_SYSROOT"
+  fi
   CMAKE_CMD+=(
     "-DCMAKE_C_FLAGS=$GCC_DRIVER_FLAG"
     "-DCMAKE_CXX_FLAGS=$GCC_DRIVER_FLAG"
@@ -186,7 +189,7 @@ printf '\n'
 
 if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
   for cache_var in CMAKE_CXX_FLAGS CMAKE_EXE_LINKER_FLAGS; do
-    if ! grep -Fq "${cache_var}:STRING=--gcc-install-dir=$ACPP_GCC_INSTALL_DIR" "$BUILD/CMakeCache.txt"; then
+    if ! grep -Fq "${cache_var}:STRING=$GCC_DRIVER_FLAG" "$BUILD/CMakeCache.txt"; then
       echo "ERROR: CMake did not retain the requested GCC selection in $cache_var." >&2
       echo "Expected --gcc-install-dir=$ACPP_GCC_INSTALL_DIR" >&2
       exit 2

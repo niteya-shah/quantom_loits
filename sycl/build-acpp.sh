@@ -95,7 +95,20 @@ rm -f \
   "$BUILD/target.txt" \
   "$BUILD/architecture.txt"
 read -r -a EXTRA <<< "${SYCL_EXTRA_FLAGS:-}"
+HOST_FLAGS=()
+if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
+  HOST_FLAGS+=("--gcc-install-dir=$ACPP_GCC_INSTALL_DIR")
+fi
+if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
+  HOST_FLAGS+=("--sysroot=$ACPP_GCC_SYSROOT")
+fi
 RPATH_FLAGS=()
+if [[ -n "${CONDA_PREFIX:-}" ]]; then
+  RPATH_FLAGS+=("-Wl,-rpath,$CONDA_PREFIX/lib")
+  if [[ "$MODE" == "cuda" && -d "$CONDA_PREFIX/targets/x86_64-linux/lib" ]]; then
+    RPATH_FLAGS+=("-Wl,-rpath,$CONDA_PREFIX/targets/x86_64-linux/lib")
+  fi
+fi
 if [[ -n "${ACPP_PREFIX:-}" ]]; then
   RPATH_FLAGS+=("-Wl,-rpath,$ACPP_PREFIX/lib")
 fi
@@ -112,6 +125,7 @@ fi
   -DQUANTOM_SYCL_COMPACT_TEAM_SIZE="$COMPACT_TEAM_SIZE" \
   -DQUANTOM_SYCL_COMPACT_ITEMS_PER_LANE="$COMPACT_ITEMS_PER_LANE" \
   -fPIC -shared \
+  "${HOST_FLAGS[@]}" \
   --acpp-targets="$TARGETS" \
   "${BACKEND_FLAGS[@]}" \
   -I"$ROOT" \

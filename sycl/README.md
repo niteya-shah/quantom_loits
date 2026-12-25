@@ -18,13 +18,15 @@ JOBS=32 bash sycl/setup-cluster-sycl.sh "$SITE" install all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
-LLVM is shared across all Oregon hosts. AdaptiveCpp and DPC++ are shared
+Install the required toolchain dependencies with `scripts/install-env.sh`
+and activate the site Torch environment before install/build. LLVM is shared
+across all Oregon hosts. AdaptiveCpp and DPC++ are shared
 within each backend (CPU, CUDA, HIP); CPU installations do not require GPU SDKs.
 
-Use the site DPC++ compiler on Aurora:
+Use the DPC++ compiler in Aurora's Torch conda environment:
 
 ```bash
-module load frameworks
+micromamba activate "$PWD/.envs/aurora/torch"
 bash sycl/setup-cluster-sycl.sh aurora build dpcpp
 ```
 
@@ -44,7 +46,7 @@ make test-sycl
 ```
 
 Fetch and build are separate so toolchain compilation can run offline.
-The shared installations are in `.toolchains/oregon/`. If setting
+The shared installations are in `.toolchains/oregon/conda/`. If setting
 `TOOLCHAIN_ROOT`, use the same absolute shared path on all Oregon systems.
 Compiler builds can resume within the same pinned configuration.
 See the top-level [README](../README.md) for module and environment setup.

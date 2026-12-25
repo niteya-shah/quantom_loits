@@ -134,7 +134,7 @@ if [[ "$MODE" == "hip" ]]; then
     echo "ROCm HIP runtime not found under: $ROCM_ROOT" >&2
     exit 2
   fi
-  TARGET_FLAGS+=("-I$ROCM_ROOT/include")
+  TARGET_FLAGS+=("--rocm-path=$ROCM_ROOT" "-I$ROCM_ROOT/include")
   HIP_LINK_FLAGS+=("$HIP_RUNTIME")
 fi
 
@@ -146,7 +146,20 @@ rm -f \
   "$BUILD/target.txt" \
   "$BUILD/architecture.txt"
 read -r -a EXTRA <<< "${SYCL_EXTRA_FLAGS:-}"
+HOST_FLAGS=()
+if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
+  HOST_FLAGS+=("--gcc-install-dir=$ACPP_GCC_INSTALL_DIR")
+fi
+if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
+  HOST_FLAGS+=("--sysroot=$ACPP_GCC_SYSROOT")
+fi
 RPATH_FLAGS=()
+if [[ -n "${CONDA_PREFIX:-}" ]]; then
+  RPATH_FLAGS+=("-Wl,-rpath,$CONDA_PREFIX/lib")
+  if [[ "$MODE" == "cuda" && -d "$CONDA_PREFIX/targets/x86_64-linux/lib" ]]; then
+    RPATH_FLAGS+=("-Wl,-rpath,$CONDA_PREFIX/targets/x86_64-linux/lib")
+  fi
+fi
 if [[ -n "$DPCPP_PREFIX" ]]; then
   RPATH_FLAGS+=("-Wl,-rpath,$DPCPP_PREFIX/lib")
 fi
@@ -158,6 +171,7 @@ fi
   -DQUANTOM_SYCL_COMPACT_TEAM_SIZE="$COMPACT_TEAM_SIZE" \
   -DQUANTOM_SYCL_COMPACT_ITEMS_PER_LANE="$COMPACT_ITEMS_PER_LANE" \
   -fPIC -shared \
+  "${HOST_FLAGS[@]}" \
   "${TARGET_FLAGS[@]}" \
   "${LIBSPIRV_FLAGS[@]}" \
   -I"$ROOT" \

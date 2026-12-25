@@ -6,8 +6,9 @@ GPU backends: PyTorch, AdaptiveCpp, DPC++, Triton and JAX (where supported).
 
 ## 1. Fresh installation
 
-Run all commands from the repository root. Install on a network-enabled node
-and run benchmarks in an allocated compute job. Python environments are
+Run all commands from the repository root, using micromamba without cluster
+modules. Install on a network-enabled node and run benchmarks in an
+allocated compute job. GPU drivers remain site-provided. Python environments are
 isolated in `.envs/<site>/`; compiler sources and builds are in
 `.toolchains/`. These directories, compiler caches in `.cache/`, and `results/` are Git-ignored.
 
@@ -24,7 +25,11 @@ on all machines. If choosing a specific DPC++ or Triton CPU commit, set
 commits must pass the correctness tests before the campaign. Commit the lock
 with the source.
 
-The installers default to Torch 2.13.0 and JAX 0.12.2. A fresh installer
+The installers default to Torch 2.13.0 and JAX 0.12.2, with GCC 13
+and native development dependencies in each Torch environment. CUDA 12.9
+and ROCm 7.2.4 development packages are installed only on the corresponding
+GPU sites. Aurora uses conda-forge DPC++ 2026.1.1 (override
+`DPCPP_VERSION` if necessary). A fresh installer
 refuses an existing environment. Use `TORCH_VERSION`, `JAX_VERSION`,
 `TORCH_INDEX_URL`, `TORCH_WHEEL`, `TRITON_WHEEL`, `JAX_SPEC` and
 `JAX_INDEX_URL` to select supported, exact platform builds where needed.
@@ -42,18 +47,18 @@ bash sycl/setup-cluster-sycl.sh oregon fetch all
 
 LLVM is built once with CPU, NVPTX and AMDGPU targets, without requiring
 CUDA or ROCm. AdaptiveCpp and DPC++ are built once per backend (CPU, CUDA,
-HIP) under `.toolchains/oregon/<backend>/`, using only the relevant SDK.
+HIP) under `.toolchains/oregon/conda/<backend>/`, using only the relevant
+SDK from the active Torch environment.
 Instinct and Pinwheel share CPU toolchains; Mercury and Phoenix share CUDA
 toolchains. Use the same absolute shared `TOOLCHAIN_ROOT` on each system.
 The `install` step reuses completed toolchains, and `build` compiles only
-LOITS and its PyTorch bindings. If loading site modules manually, run
-the setup commands with `SKIP_SITE_MODULES=1`.
+LOITS and its PyTorch bindings. Source downloads are unchanged. Conda builds
+use a new prefix to avoid mixing build caches from different host compilers.
 
 ### CPU: Instinct or Pinwheel
 
 ```bash
 export SITE=instinct
-module load gcc/13.2 cmake/3.31.1 boost/1.75 hwloc/2.4.0
 
 bash scripts/install-env.sh "$SITE" torch
 bash scripts/install-env.sh "$SITE" jax
@@ -71,7 +76,6 @@ separate environment and uses the pinned fork with its own compiler cache.
 
 ```bash
 export SITE=mercury
-module load gcc/13.2 cmake/3.31.1 boost/1.75 hwloc/2.4.0 cuda/12.9
 
 bash scripts/install-env.sh "$SITE" torch
 bash scripts/install-env.sh "$SITE" jax
@@ -87,7 +91,6 @@ Choose Mercury or Phoenix. Both use `sm_90`.
 
 ```bash
 export SITE=odyssey
-module load gcc/13.2 cmake/3.31.1 boost/1.75 hwloc/2.4.0 rocm/7.2.4
 
 bash scripts/install-env.sh "$SITE" torch
 bash scripts/install-env.sh "$SITE" jax
@@ -97,23 +100,26 @@ JOBS=32 bash sycl/setup-cluster-sycl.sh "$SITE" install all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
-Odyssey uses `gfx942` and PyTorch's `cuda` device API. The wheel index
-must supply a version compatible with the loaded ROCm stack.
+Odyssey uses `gfx942` and PyTorch's `cuda` device API. JAX uses a
+ROCm device wheel in its separate environment; verify the selected JAX
+release provides the gfx942 extra, or set an explicit `JAX_SPEC`.
 
 ### Intel PVC: Aurora
 
 ```bash
 export SITE=aurora
-module load frameworks
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT
 export ZE_AFFINITY_MASK=0
 
+bash scripts/install-env.sh "$SITE" torch
+bash scripts/install-env.sh "$SITE" jax
+
+micromamba activate "$PWD/.envs/$SITE/torch"
 bash scripts/capture-env.sh results/environment/aurora
-bash scripts/install-env.sh aurora jax
 bash sycl/setup-cluster-sycl.sh aurora build dpcpp
 ```
 
-Keep the site's pinned frameworks module for PyTorch and DPC++. Use the
+The installer selects conda-forge DPC++ and the XPU PyTorch wheel. Use the
 allocation's actual single-tile mask. AdaptiveCpp is unavailable on Aurora;
 JAX's oneAPI plugin must pass device validation before being included.
 

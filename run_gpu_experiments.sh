@@ -27,6 +27,15 @@ if [[ "$SITE" == "aurora" ]]; then
 else
     BACKENDS="${BACKENDS:-torch acpp dpcpp triton jax}"
 fi
+TORCH_ENV="$ROOT/.envs/$SITE/torch"
+if [[ -z "${CONDA_PREFIX:-}" || ! "$CONDA_PREFIX" -ef "$TORCH_ENV" ]]; then
+    echo "Activate the site Torch environment: micromamba activate $TORCH_ENV" >&2
+    exit 2
+fi
+case "$SITE" in
+    mercury|phoenix) export CUDA_HOME="$CONDA_PREFIX" CUDA_PATH="$CONDA_PREFIX" ;;
+    odyssey) export ROCM_HOME="$CONDA_PREFIX" ROCM_PATH="$CONDA_PREFIX" ;;
+esac
 JAX_ENV="$ROOT/.envs/$SITE/jax"
 export TRITON_HOME="$ROOT/.cache/$SITE/triton"
 export TRITON_CACHE_DIR="$TRITON_HOME/cache"
@@ -146,7 +155,7 @@ run_benchmark() {
     local flags=()
     local runner=(python benchmark_training.py --backend "$backend")
     if [[ "$backend" == "jax" ]]; then
-        runner=(micromamba run -p "$JAX_ENV" python benchmark_training.py --backend jax)
+        runner=(env -u CUDA_HOME -u CUDA_PATH -u ROCM_HOME -u ROCM_PATH micromamba run -p "$JAX_ENV" python benchmark_training.py --backend jax)
     fi
     if [[ "$mode" == "eager" ]]; then flags+=(--no-compile); fi
     if [[ "$REGIONS" == "1" && "$backend" != "jax" && "$mode" != "eager" ]]; then flags+=(--regions); fi

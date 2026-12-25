@@ -2,26 +2,6 @@
 set -e
 
 
-modules_host() {
-    module load gcc/13.2 cmake/3.31.1 boost/1.75 hwloc/2.4.0
-}
-
-load_modules() {
-    [[ "${SKIP_SITE_MODULES:-0}" != "1" ]] || return 0
-    if [[ "$SITE" == "aurora" ]]; then
-        module load frameworks
-        return
-    fi
-    modules_host || {
-        echo "Host module loading failed; load the modules manually and use SKIP_SITE_MODULES=1." >&2
-        exit 2
-    }
-    case "$SITE" in
-        mercury|phoenix) module load cuda/12.9 ;;
-        odyssey) module load rocm/7.2.4 ;;
-    esac
-}
-
 usage() {
     echo "usage: $0 oregon fetch [all|acpp|dpcpp]" >&2
     echo "       $0 <instinct|pinwheel|mercury|phoenix|odyssey> <install|build> [all|acpp|dpcpp]" >&2
@@ -133,90 +113,59 @@ fi
 
 mkdir -p "$TOOLCHAIN_ROOT" "$TOOLCHAIN_SOURCE_ROOT" "$TOOLCHAIN_WORK_ROOT"
 
-SHARED_ROOT="$TOOLCHAIN_ROOT/oregon"
+SHARED_ROOT="$TOOLCHAIN_ROOT/oregon/conda"
 mkdir -p "$SHARED_ROOT"
 
 LLVM_PREFIX="$SHARED_ROOT/llvm-$LLVM_REF"
 ACPP_PREFIX="$SHARED_ROOT/$GPU_BACKEND/adaptivecpp-$ACPP_REF-llvm-$LLVM_REF"
 DPCPP_PREFIX="$SHARED_ROOT/$GPU_BACKEND/dpcpp-$DPCPP_REF"
 
-export LLVM_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/llvm-$LLVM_REF"
-export ACPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/$GPU_BACKEND/acpp-$ACPP_REF-llvm-$LLVM_REF"
-export DPCPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/$GPU_BACKEND/dpcpp-$DPCPP_REF"
+export LLVM_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/conda/llvm-$LLVM_REF"
+export ACPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/conda/$GPU_BACKEND/acpp-$ACPP_REF-llvm-$LLVM_REF"
+export DPCPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/conda/$GPU_BACKEND/dpcpp-$DPCPP_REF"
 
 export LLVM_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/llvm-$LLVM_REF"
 export ACPP_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/adaptivecpp-$ACPP_REF"
 export DPCPP_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/intel-llvm-$DPCPP_REF"
 
-configure_host_gcc() {
-    local host_cc host_cxx gcc_crt gcc_libstdcpp gcc_libdir
-
-    host_cc="${LLVM_C_COMPILER:-$(command -v gcc || true)}"
-    host_cxx="${LLVM_CXX_COMPILER:-$(command -v g++ || true)}"
-
-    [[ -n "$host_cc" && -x "$host_cc" ]] || {
-        echo "ERROR: gcc not found after loading the site modules." >&2
-        exit 127
-    }
-    [[ -n "$host_cxx" && -x "$host_cxx" ]] || {
-        echo "ERROR: g++ not found after loading the site modules." >&2
-        exit 127
-    }
-
-    gcc_crt="$("$host_cxx" -print-file-name=crtbegin.o)"
-    gcc_libstdcpp="$("$host_cxx" -print-file-name=libstdc++.so.6)"
-
-    [[ "$gcc_crt" = /* && -f "$gcc_crt" ]] || {
-        echo "ERROR: could not resolve crtbegin.o from $host_cxx" >&2
+configure_environment() {
+    local expected="$ROOT/.envs/$SITE/torch"
+    if [[ -z "${CONDA_PREFIX:-}" || ! "$CONDA_PREFIX" -ef "$expected" ]]; then
+        echo "Activate the site Torch environment: micromamba activate $expected" >&2
         exit 2
-    }
-    [[ "$gcc_libstdcpp" = /* && -f "$gcc_libstdcpp" ]] || {
-        echo "ERROR: could not resolve libstdc++.so.6 from $host_cxx" >&2
+    fi
+
+    export LLVM_C_COMPILER="$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-gcc"
+    export LLVM_CXX_COMPILER="$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-g++"
+    export DPCPP_HOST_CC="$LLVM_C_COMPILER" DPCPP_HOST_CXX="$LLVM_CXX_COMPILER"
+    export CC="$LLVM_C_COMPILER" CXX="$LLVM_CXX_COMPILER"
+    if [[ ! -x "$CC" || ! -x "$CXX" ]]; then
+        echo "Conda GCC is missing. Install the Torch environment with scripts/install-env.sh." >&2
         exit 2
-    }
+    fi
+    "$CONDA_PREFIX/bin/python" -c 'import yaml'
+    export CMAKE_PREFIX_PATH="$CONDA_PREFIX"
+    export ACPP_GCC_INSTALL_DIR="$(dirname "$("$CXX" -print-file-name=crtbegin.o)")"
+    export ACPP_GCC_SYSROOT="$("$CXX" -print-sysroot)"
+    if [[ ! -f "$ACPP_GCC_INSTALL_DIR/crtbegin.o" || ! -d "$ACPP_GCC_SYSROOT" ]]; then
+        echo "Conda GCC sysroot or runtime not found." >&2
+        exit 2
+    fi
 
-    export LLVM_C_COMPILER="${LLVM_C_COMPILER:-$host_cc}"
-    export LLVM_CXX_COMPILER="${LLVM_CXX_COMPILER:-$host_cxx}"
-    export DPCPP_HOST_CC="${DPCPP_HOST_CC:-$host_cc}"
-    export DPCPP_HOST_CXX="${DPCPP_HOST_CXX:-$host_cxx}"
-    export ACPP_GCC_INSTALL_DIR="${ACPP_GCC_INSTALL_DIR:-$(dirname "$gcc_crt")}"
-
-    gcc_libdir="$(dirname "$gcc_libstdcpp")"
-    case ":${LD_LIBRARY_PATH:-}:" in
-        *":$gcc_libdir:"*) ;;
-        *) export LD_LIBRARY_PATH="$gcc_libdir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
+    case "$GPU_BACKEND" in
+        cuda)
+            export CUDA_PATH="$CONDA_PREFIX" CUDA_HOME="$CONDA_PREFIX"
+            [[ -x "$CUDA_PATH/bin/nvcc" ]] || { echo "CUDA toolkit missing from $CONDA_PREFIX" >&2; exit 2; }
+            ;;
+        hip)
+            export ROCM_PATH="$CONDA_PREFIX" ROCM_HOME="$CONDA_PREFIX"
+            [[ -x "$ROCM_PATH/bin/hipcc" ]] || { echo "ROCm toolkit missing from $CONDA_PREFIX" >&2; exit 2; }
+            ;;
+        xpu)
+            export DPCPP_XPU_CXX="$CONDA_PREFIX/bin/icpx"
+            [[ -x "$DPCPP_XPU_CXX" ]] || { echo "Conda DPC++ compiler missing from $CONDA_PREFIX" >&2; exit 2; }
+            ;;
     esac
-}
-
-resolve_vendor_paths() {
-    if [[ "$GPU_BACKEND" == "cuda" ]]; then
-        if [[ -z "${CUDA_PATH:-}" ]]; then
-            if [[ -n "${CUDA_HOME:-}" ]]; then
-                export CUDA_PATH="$CUDA_HOME"
-            elif [[ -n "${CUDA_ROOT:-}" ]]; then
-                export CUDA_PATH="$CUDA_ROOT"
-            elif command -v nvcc >/dev/null 2>&1; then
-                export CUDA_PATH="$(cd "$(dirname "$(readlink -f "$(command -v nvcc)")")/.." && pwd)"
-            fi
-        fi
-        [[ -n "${CUDA_PATH:-}" && -d "$CUDA_PATH" ]] || {
-            echo "ERROR: set CUDA_PATH to the installed CUDA toolkit." >&2
-            exit 2
-        }
-    fi
-    if [[ "$GPU_BACKEND" == "hip" ]]; then
-        if [[ -z "${ROCM_PATH:-}" ]]; then
-            if [[ -n "${ROCM_HOME:-}" ]]; then
-                export ROCM_PATH="$ROCM_HOME"
-            elif command -v hipcc >/dev/null 2>&1; then
-                export ROCM_PATH="$(cd "$(dirname "$(readlink -f "$(command -v hipcc)")")/.." && pwd)"
-            fi
-        fi
-        [[ -n "${ROCM_PATH:-}" && -d "$ROCM_PATH" ]] || {
-            echo "ERROR: set ROCM_PATH to the installed ROCm toolkit." >&2
-            exit 2
-        }
-    fi
 }
 
 print_config() {
@@ -246,7 +195,7 @@ print_config() {
     fi
     if [[ "$REQUESTED" == "dpcpp" || "$REQUESTED" == "all" ]]; then
         if [[ "$SITE" == "aurora" ]]; then
-            echo "DPC++:               site-provided"
+            echo "DPC++:               $DPCPP_XPU_CXX"
         else
             echo "DPC++ ref:           $DPCPP_REF"
             echo "DPC++ targets:       $DPCPP_TARGETS"
@@ -350,10 +299,10 @@ build_dpcpp_backend() {
 
     if [[ "$SITE" == "aurora" ]]; then
         if ! command -v "${DPCPP_XPU_CXX:-${DPCPP_CXX:-icpx}}" >/dev/null 2>&1; then
-            echo "ERROR: Aurora DPC++ compiler not found; update modules_aurora()." >&2
+            echo "ERROR: Conda DPC++ compiler not found." >&2
             exit 127
         fi
-        make build-sycl-dpcpp \
+        DPCPP_PREFIX="$CONDA_PREFIX" make build-sycl-dpcpp \
             SYCL_VARIANT="$DPCPP_VARIANT" SYCL_TARGET=xpu
     else
         local selector="$GPU_BACKEND:gpu"
@@ -373,11 +322,7 @@ if [[ "$ACTION" == "fetch" ]]; then
     exit 0
 fi
 
-load_modules
-if [[ "$SITE" != "aurora" ]]; then
-    configure_host_gcc
-    resolve_vendor_paths
-fi
+configure_environment
 print_config
 
 if [[ "$ACTION" == "install" ]]; then
