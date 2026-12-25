@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from benchmark_training import result_directory, result_stem, row_metadata
+from benchmark_training import measure, result_directory, result_stem, row_metadata, timing_rows
 
 
 def _args(**overrides):
@@ -37,3 +37,27 @@ def test_metadata_contains_reproducibility_fields():
     assert metadata["warmup"] == 5
     assert metadata["iterations"] == 20
     assert metadata["seed"] == 0
+
+
+def test_common_timing_loop_synchronizes_every_step():
+    calls = []
+
+    class Trainer:
+        generated_events = 0
+
+        def step(self):
+            self.generated_events += 1
+            calls.append("step")
+            return self.generated_events
+
+        def synchronize(self, losses=None):
+            calls.append(losses)
+
+    samples = measure(Trainer(), warmup=2, iterations=3)
+    assert calls == [None, "step", 1, "step", 2, "step", 3, "step", 4, "step", 5]
+    assert [count for _, count in samples] == [3, 4, 5]
+    assert all(elapsed >= 0 for elapsed, _ in samples)
+
+    rows = timing_rows(samples, {"backend": "jax"})
+    assert [row["occurrence"] for row in rows] == [0, 1, 2]
+    assert all(row["region"] == "gan::training_iteration" for row in rows)

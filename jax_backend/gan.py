@@ -1,8 +1,20 @@
+import os
+
 import jax
 import jax.numpy as jnp
 
 from .loits import loits_dynamic
 from .theory import JAXProxyTheoryLite
+
+
+def select_device(name):
+    if name == "cpu":
+        return jax.devices("cpu")[0]
+    if name == "xpu":
+        return jax.devices(os.environ.get("JAX_XPU_PLATFORM", "oneapi"))[0]
+    if name == "cuda":
+        return jax.devices("gpu")[0]
+    raise ValueError(f"Unsupported JAX device: {name}")
 
 
 def discriminator_init(key, width=64):
@@ -89,6 +101,7 @@ class JAXGANTrainer:
 
         key, kd, kr = jax.random.split(jax.random.key(seed), 3)
         params = jnp.array([[0.45, 0.35, 0.35, 0.55, 0.35]], dtype=jnp.float64)
+        self.device = params.device
         dp = discriminator_init(kd)
         self.state = (params, dp, adam_init(params), adam_init(dp), key)
         true_params = jnp.array([[0.67, 0.20, 0.23, 0.67, 0.50]], dtype=jnp.float64)
@@ -100,5 +113,5 @@ class JAXGANTrainer:
         self.state, losses, self.generated_events = self._step(self.state, self.real_events)
         return losses
 
-    def synchronize(self):
-        jax.block_until_ready((self.state, self.real_events))
+    def synchronize(self, losses=None):
+        jax.block_until_ready((self.state, self.real_events, losses))

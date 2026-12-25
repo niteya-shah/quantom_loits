@@ -1,8 +1,4 @@
-import csv
-import time
 from pathlib import Path
-
-from experiment_utils import phase
 
 import torch
 from torch.profiler import record_function
@@ -80,24 +76,6 @@ class TrainingProfiler:
         elif self.device.type == "xpu":
             torch.xpu.synchronize(self.device)
 
-    def measure(self, trainer, warmup=5, iterations=10, diagnostics=False):
-        if diagnostics:
-            phase("warmup")
-        for _ in range(warmup):
-            trainer.step()
-        self.synchronize()
-
-        if diagnostics:
-            phase("measurement")
-        samples = []
-        for _ in range(iterations):
-            start = time.perf_counter()
-            trainer.step()
-            self.synchronize()
-            elapsed_ms = (time.perf_counter() - start) * 1000.0
-            samples.append((elapsed_ms, int(trainer.generated_events)))
-        return samples
-
     def run(self, trainer, warmup=5, iterations=10, trace_path=None):
         for _ in range(warmup):
             trainer.step()
@@ -120,13 +98,6 @@ class TrainingProfiler:
             path.parent.mkdir(parents=True, exist_ok=True)
             prof.export_chrome_trace(str(path))
         return prof
-
-    @staticmethod
-    def timing_rows(samples, metadata):
-        return [
-            dict(metadata, region="gan::training_iteration", occurrence=occurrence, wall_ms=wall_ms, generated_events=count)
-            for occurrence, (wall_ms, count) in enumerate(samples)
-        ]
 
     @staticmethod
     def rows(prof, metadata):
@@ -170,14 +141,3 @@ class TrainingProfiler:
                 )
             )
         return rows
-
-    @staticmethod
-    def write_csv(path, rows):
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if not rows:
-            return
-        with path.open("w", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=rows[0].keys())
-            writer.writeheader()
-            writer.writerows(rows)

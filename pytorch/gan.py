@@ -97,6 +97,12 @@ class GANTrainer:
     def _region(self, name):
         return record_function(name) if self.profile_regions else nullcontext()
 
+    def synchronize(self, losses=None):
+        if self.device.type == "cuda":
+            torch.cuda.synchronize(self.device)
+        elif self.device.type == "xpu":
+            torch.xpu.synchronize(self.device)
+
     def step(self):
         with self._region("gan::discriminator_step"):
             self.d_optimizer.zero_grad(set_to_none=True)

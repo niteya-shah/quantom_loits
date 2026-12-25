@@ -8,8 +8,8 @@ internal primitive compilation. Both modes generate FP64 uniforms and evolve the
 generator throughout.
 
 ```bash
-python benchmark_jax.py --device cpu --site instinct --events 10000 --diagnostics
-python benchmark_jax.py --device cpu --site instinct --events 10000 --no-compile --diagnostics
+python benchmark_training.py --backend jax --device cpu --site instinct --events 10000 --diagnostics
+python benchmark_training.py --backend jax --device cpu --site instinct --events 10000 --no-compile --diagnostics
 python -m pytest -q tests/test_jax_loits.py
 ```
 

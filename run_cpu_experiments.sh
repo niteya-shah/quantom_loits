@@ -243,7 +243,7 @@ run_benchmark() {
             'export TRITON_HOME="$CONDA_PREFIX/.triton" TRITON_CACHE_DIR="$CONDA_PREFIX/.triton/cache" TRITON_DEFAULT_BACKEND=cpu; exec python "$@"'
             _ benchmark_training.py --backend triton)
     elif [[ "$backend" == "jax" ]]; then
-        runner=(micromamba run -p "$JAX_ENV" python benchmark_jax.py)
+        runner=(micromamba run -p "$JAX_ENV" python benchmark_training.py --backend jax)
     fi
     if [[ "$mode" == "eager" ]]; then flags+=(--no-compile); fi
     if [[ "$experiment" == "fixed" ]]; then

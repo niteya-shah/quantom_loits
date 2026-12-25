@@ -146,7 +146,7 @@ run_benchmark() {
     local flags=()
     local runner=(python benchmark_training.py --backend "$backend")
     if [[ "$backend" == "jax" ]]; then
-        runner=(micromamba run -p "$JAX_ENV" python benchmark_jax.py)
+        runner=(micromamba run -p "$JAX_ENV" python benchmark_training.py --backend jax)
     fi
     if [[ "$mode" == "eager" ]]; then flags+=(--no-compile); fi
     if [[ "$REGIONS" == "1" && "$backend" != "jax" && "$mode" != "eager" ]]; then flags+=(--regions); fi

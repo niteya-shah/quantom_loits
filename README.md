@@ -129,6 +129,9 @@ and VJPs using identical samples where applicable.
 
 ## 3. Benchmarks
 
+All implementations use `benchmark_training.py --backend <backend>`. Run
+JAX in its own environment; use `--no-compile` for the eager baseline.
+
 CPU smoke test and full run:
 
 ```bash
