@@ -83,6 +83,11 @@ if ! compgen -G "$LLVM_PREFIX/lib/libLLVM.so*" >/dev/null; then
   exit 2
 fi
 
+if ! grep -Fxq 'build_profile=conda-minimal-v1' "$LLVM_PREFIX/quantom-llvm-info.txt"; then
+  echo "LLVM does not have the required standalone Conda build profile. Run setup-cluster-sycl.sh install acpp." >&2
+  exit 2
+fi
+
 LLVM_CONFIG="$LLVM_PREFIX/bin/llvm-config"
 if [[ -x "$LLVM_CONFIG" ]]; then
   LLVM_VERSION_ACTUAL="$($LLVM_CONFIG --version)"
@@ -127,7 +132,7 @@ fi
 # AdaptiveCpp is built
 # by, and linked against, the same controlled LLVM installation.
 export PATH="$LLVM_PREFIX/bin:$PATH"
-export LD_LIBRARY_PATH="$LLVM_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$LLVM_PREFIX/lib:$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" && ! -d "$ACPP_GCC_INSTALL_DIR" ]]; then
   echo "ACPP_GCC_INSTALL_DIR does not exist: $ACPP_GCC_INSTALL_DIR" >&2
@@ -157,7 +162,7 @@ if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
   GCC_DRIVER_FLAG+=" --sysroot=$ACPP_GCC_SYSROOT"
 fi
 COMPILE_FLAGS="$GCC_DRIVER_FLAG -isystem \"$CONDA_PREFIX/include\""
-LINK_FLAGS="$GCC_DRIVER_FLAG -L\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$CONDA_PREFIX/lib\""
+LINK_FLAGS="$GCC_DRIVER_FLAG -L\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$CONDA_PREFIX/lib\" -Wl,-rpath-link,\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$LLVM_PREFIX/lib\" -Wl,-rpath-link,\"$LLVM_PREFIX/lib\""
 CMAKE_CMD+=(
   "-DCMAKE_C_FLAGS=$COMPILE_FLAGS"
   "-DCMAKE_CXX_FLAGS=$COMPILE_FLAGS"
@@ -174,11 +179,13 @@ driver_args=("--gcc-install-dir=$ACPP_GCC_INSTALL_DIR")
 if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
   driver_args+=("--sysroot=$ACPP_GCC_SYSROOT")
 fi
-printf '#include <numa.h>\nint main() { return numa_available(); }\n' | \
-  "$LLVM_CLANGXX" "${driver_args[@]}" -isystem "$CONDA_PREFIX/include" \
-  -L"$CONDA_PREFIX/lib" -Wl,-rpath,"$CONDA_PREFIX/lib" -x c++ - -lnuma \
-  -o "$BUILD/quantom-numa-check"
-rm -f "$BUILD/quantom-numa-check"
+printf '#include <numa.h>\n#include <llvm-c/Core.h>\nint main() { (void)numa_available(); LLVMContextDispose(LLVMContextCreate()); }\n' | \
+  "$LLVM_CLANGXX" "${driver_args[@]}" -isystem "$CONDA_PREFIX/include" -isystem "$LLVM_PREFIX/include" \
+  -L"$CONDA_PREFIX/lib" -Wl,-rpath,"$CONDA_PREFIX/lib" -Wl,-rpath-link,"$CONDA_PREFIX/lib" \
+  -L"$LLVM_PREFIX/lib" -Wl,-rpath,"$LLVM_PREFIX/lib" -Wl,-rpath-link,"$LLVM_PREFIX/lib" \
+  -x c++ - -lnuma -lLLVM -o "$BUILD/quantom-llvm-check"
+"$BUILD/quantom-llvm-check"
+rm -f "$BUILD/quantom-llvm-check"
 
 CMAKE_CMD+=("${EXTRA_CMAKE[@]}")
 CMAKE_CMD+=(
@@ -231,6 +238,7 @@ if [[ ! -x "$ACPP" ]]; then
 fi
 
 cat > "$PREFIX/quantom-acpp-info.txt" <<INFO
+llvm_profile=conda-minimal-v1
 llvm_prefix=$LLVM_PREFIX
 adaptivecpp_ref=$REF
 adaptivecpp_commit=$COMMIT

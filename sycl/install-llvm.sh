@@ -49,6 +49,7 @@ BUILD_TYPE="${LLVM_BUILD_TYPE:-Release}"
 WORK_ROOT="${LLVM_WORKDIR:-${TMPDIR:-/tmp}/quantom-llvm-${VERSION}-${USER:-user}}"
 SOURCE="${LLVM_SOURCE_DIR:-}"
 BUILD="$WORK_ROOT/build"
+: "${CONDA_PREFIX:?Activate the site Torch environment}"
 CC_BIN="${LLVM_C_COMPILER:-$(command -v gcc || true)}"
 CXX_BIN="${LLVM_CXX_COMPILER:-$(command -v g++ || true)}"
 
@@ -147,8 +148,17 @@ CMAKE_CMD=(
   -DLLVM_ENABLE_BINDINGS=OFF
   -DLLVM_TEMPORARILY_ALLOW_OLD_TOOLCHAIN=OFF
   -DLLVM_BUILD_LLVM_DYLIB=ON
+  -DLLVM_ENABLE_LIBEDIT=OFF
+  -DLLVM_ENABLE_LIBXML2=OFF
+  -DLLVM_ENABLE_ZSTD=OFF
+  -DLLVM_ENABLE_ZLIB=OFF
+  -DLLVM_ENABLE_LIBPFM=OFF
+  "-DCMAKE_PREFIX_PATH=$CONDA_PREFIX"
+  "-DCMAKE_BUILD_RPATH=$CONDA_PREFIX/lib"
+  "-DCMAKE_INSTALL_RPATH=$PREFIX/lib;$CONDA_PREFIX/lib"
   -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=ON
-  "-DCMAKE_INSTALL_RPATH=$PREFIX/lib"
+  "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-rpath-link,$CONDA_PREFIX/lib"
+  "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-rpath-link,$CONDA_PREFIX/lib"
 )
 
 if [[ -n "${LLVM_LINK_JOBS:-}" ]]; then
@@ -162,6 +172,13 @@ printf 'Configuring LLVM:'
 printf ' %q' "${CMAKE_CMD[@]}"
 printf '\n'
 "${CMAKE_CMD[@]}"
+
+for option in LIBEDIT LIBXML2 ZSTD ZLIB LIBPFM; do
+  if ! grep -Eq "^LLVM_ENABLE_${option}:[^=]+=OFF$" "$BUILD/CMakeCache.txt"; then
+    echo "LLVM_ENABLE_$option must be OFF for the standalone LLVM build." >&2
+    exit 2
+  fi
+done
 
 cmake --build "$BUILD" --target install --parallel "$JOBS"
 
@@ -179,7 +196,15 @@ if ! compgen -G "$PREFIX/lib/libLLVM.so*" >/dev/null; then
   exit 1
 fi
 
+dependencies="$(ldd "$PREFIX/lib/libLLVM.so")"
+if grep -Eq 'not found|lib(edit|xml2|zstd|z)\.so' <<< "$dependencies"; then
+  echo "Unexpected standalone LLVM dependencies:" >&2
+  echo "$dependencies" >&2
+  exit 2
+fi
+
 cat > "$PREFIX/quantom-llvm-info.txt" <<INFO
+build_profile=conda-minimal-v1
 version=$VERSION
 ref=$REF
 commit=$COMMIT

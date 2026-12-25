@@ -47,7 +47,9 @@ bash sycl/setup-cluster-sycl.sh oregon fetch all
 ```
 
 LLVM is built once with CPU, NVPTX and AMDGPU targets, without requiring
-CUDA or ROCm. AdaptiveCpp and DPC++ are built once per backend (CPU, CUDA,
+CUDA or ROCm. Its standalone build disables optional XML, editline,
+compression and libpfm support to avoid host-specific library dependencies.
+The build profile is checked before reusing a toolchain. AdaptiveCpp and DPC++ are built once per backend (CPU, CUDA,
 HIP) under `.toolchains/oregon/conda/<backend>/`, using only the relevant
 SDK from the active Torch environment.
 Instinct and Pinwheel share CPU toolchains; Mercury and Phoenix share CUDA

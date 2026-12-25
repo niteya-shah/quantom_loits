@@ -104,13 +104,16 @@ if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
 fi
 RPATH_FLAGS=()
 if [[ -n "${CONDA_PREFIX:-}" ]]; then
-  RPATH_FLAGS+=("-Wl,-rpath,$CONDA_PREFIX/lib")
+  RPATH_FLAGS+=("-L$CONDA_PREFIX/lib" "-Wl,-rpath,$CONDA_PREFIX/lib" "-Wl,-rpath-link,$CONDA_PREFIX/lib")
   if [[ "$MODE" == "cuda" && -d "$CONDA_PREFIX/targets/x86_64-linux/lib" ]]; then
-    RPATH_FLAGS+=("-Wl,-rpath,$CONDA_PREFIX/targets/x86_64-linux/lib")
+    RPATH_FLAGS+=("-L$CONDA_PREFIX/targets/x86_64-linux/lib" "-Wl,-rpath,$CONDA_PREFIX/targets/x86_64-linux/lib" "-Wl,-rpath-link,$CONDA_PREFIX/targets/x86_64-linux/lib")
   fi
 fi
 if [[ -n "${ACPP_PREFIX:-}" ]]; then
-  RPATH_FLAGS+=("-Wl,-rpath,$ACPP_PREFIX/lib")
+  RPATH_FLAGS+=("-Wl,-rpath,$ACPP_PREFIX/lib" "-Wl,-rpath-link,$ACPP_PREFIX/lib")
+fi
+if [[ -n "${LLVM_PREFIX:-}" ]]; then
+  RPATH_FLAGS+=("-Wl,-rpath,$LLVM_PREFIX/lib" "-Wl,-rpath-link,$LLVM_PREFIX/lib")
 fi
 if [[ "$MODE" == "cpu" && -n "${LLVM_PREFIX:-}" ]]; then
   LIBOMP="$(find "$LLVM_PREFIX/lib" -name libomp.so -print -quit 2>/dev/null || true)"

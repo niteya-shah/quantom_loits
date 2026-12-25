@@ -155,13 +155,13 @@ if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
 fi
 RPATH_FLAGS=()
 if [[ -n "${CONDA_PREFIX:-}" ]]; then
-  RPATH_FLAGS+=("-Wl,-rpath,$CONDA_PREFIX/lib")
+  RPATH_FLAGS+=("-L$CONDA_PREFIX/lib" "-Wl,-rpath,$CONDA_PREFIX/lib" "-Wl,-rpath-link,$CONDA_PREFIX/lib")
   if [[ "$MODE" == "cuda" && -d "$CONDA_PREFIX/targets/x86_64-linux/lib" ]]; then
-    RPATH_FLAGS+=("-Wl,-rpath,$CONDA_PREFIX/targets/x86_64-linux/lib")
+    RPATH_FLAGS+=("-L$CONDA_PREFIX/targets/x86_64-linux/lib" "-Wl,-rpath,$CONDA_PREFIX/targets/x86_64-linux/lib" "-Wl,-rpath-link,$CONDA_PREFIX/targets/x86_64-linux/lib")
   fi
 fi
 if [[ -n "$DPCPP_PREFIX" ]]; then
-  RPATH_FLAGS+=("-Wl,-rpath,$DPCPP_PREFIX/lib")
+  RPATH_FLAGS+=("-Wl,-rpath,$DPCPP_PREFIX/lib" "-Wl,-rpath-link,$DPCPP_PREFIX/lib")
 fi
 
 "$CXX" \
