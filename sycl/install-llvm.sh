@@ -178,6 +178,31 @@ fi
 
 CMAKE_CMD+=("${EXTRA_CMAKE[@]}")
 
+if (( LLVM_MAJOR >= 22 )); then
+  GCC_INSTALL_DIR="$(dirname "$("$CXX_BIN" -print-file-name=crtbegin.o)")"
+  [[ -f "$GCC_INSTALL_DIR/crtbegin.o" ]] || {
+    echo "Conda GCC runtime not found: $GCC_INSTALL_DIR" >&2
+    exit 2
+  }
+  RUNTIME_FLAGS="--gcc-install-dir=$GCC_INSTALL_DIR -isystem $CONDA_PREFIX/include"
+  RUNTIME_LINK_FLAGS="--gcc-install-dir=$GCC_INSTALL_DIR -fuse-ld=lld -L$CONDA_PREFIX/lib -Wl,-rpath-link,$CONDA_PREFIX/lib"
+  RUNTIME_ARGS=(
+    "-DCMAKE_C_FLAGS:STRING=$RUNTIME_FLAGS"
+    "-DCMAKE_CXX_FLAGS:STRING=$RUNTIME_FLAGS"
+    "-DCMAKE_ASM_FLAGS:STRING=--gcc-install-dir=$GCC_INSTALL_DIR"
+    "-DCMAKE_EXE_LINKER_FLAGS:STRING=$RUNTIME_LINK_FLAGS"
+    "-DCMAKE_SHARED_LINKER_FLAGS:STRING=$RUNTIME_LINK_FLAGS"
+    "-DCMAKE_MODULE_LINKER_FLAGS:STRING=$RUNTIME_LINK_FLAGS"
+    "-DCMAKE_BUILD_RPATH:STRING=$CONDA_PREFIX/lib"
+    "-DCMAKE_INSTALL_RPATH:STRING=$CONDA_PREFIX/lib"
+  )
+  RUNTIME_CMAKE_ARGS="$(IFS=';'; printf '%s' "${RUNTIME_ARGS[*]}")"
+  CMAKE_CMD+=(
+    "-DRUNTIMES_CMAKE_ARGS:STRING=$RUNTIME_CMAKE_ARGS"
+    "-DBUILTINS_CMAKE_ARGS:STRING=$RUNTIME_CMAKE_ARGS"
+  )
+fi
+
 printf 'Configuring LLVM:'
 printf ' %q' "${CMAKE_CMD[@]}"
 printf '\n'
@@ -198,6 +223,29 @@ fi
 if grep -Eq '(^|[[:space:]])(-lxml2|[^[:space:]]*/libxml2\.so([.0-9]*))([[:space:]]|$)|^build bin/c-index-test:' "$BUILD/build.ninja"; then
   echo "Unexpected libxml2 link or c-index-test target in the LLVM build graph." >&2
   exit 2
+fi
+
+if (( LLVM_MAJOR >= 22 )); then
+  cmake --build "$BUILD" --target clang lld --parallel "$JOBS"
+  printf '#include <pthread.h>\nvoid *worker(void *p) { return p; }\nint main() { pthread_t t; return pthread_create(&t, 0, worker, 0) || pthread_join(t, 0); }\n' | \
+    "$BUILD/bin/clang++" "--sysroot=$("$CXX_BIN" -print-sysroot)" \
+    "--gcc-install-dir=$GCC_INSTALL_DIR" -fuse-ld=lld \
+    -isystem "$CONDA_PREFIX/include" -L"$CONDA_PREFIX/lib" \
+    -Wl,-rpath,"$CONDA_PREFIX/lib" -Wl,-rpath-link,"$CONDA_PREFIX/lib" \
+    -pthread -x c++ - -o "$BUILD/quantom-pthread-check"
+  "$BUILD/quantom-pthread-check"
+  rm -f "$BUILD/quantom-pthread-check"
+
+  RUNTIME_PROFILE="$BUILD/runtimes/quantom-runtime-args.txt"
+  if [[ ! -f "$RUNTIME_PROFILE" ]] || ! grep -Fxq -- "$RUNTIME_CMAKE_ARGS" "$RUNTIME_PROFILE"; then
+    for stage in builtins runtimes; do
+      if [[ -f "$BUILD/runtimes/$stage-bins/CMakeCache.txt" ]]; then
+        cmake --build "$BUILD" --target "$stage-clear"
+      fi
+    done
+    mkdir -p "$BUILD/runtimes"
+    printf '%s\n' "$RUNTIME_CMAKE_ARGS" > "$RUNTIME_PROFILE"
+  fi
 fi
 
 cmake --build "$BUILD" --target install --parallel "$JOBS"
