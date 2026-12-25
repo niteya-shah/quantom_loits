@@ -68,7 +68,7 @@ case "$MODE" in
     source "$HERE/cuda-includes.sh"
     cuda_isolate_environment
     cuda_include_flags "$CUDA_PATH"
-    TARGET_FLAGS+=("--cuda-path=$CUDA_PATH" "${CUDA_INCLUDE_FLAGS[@]}")
+    TARGET_FLAGS+=("--cuda-path=$CUDA_PATH" --cuda-feature=+ptx88 "${CUDA_INCLUDE_FLAGS[@]}")
     TORCH_DEVICE="cuda"
     ;;
   hip)
