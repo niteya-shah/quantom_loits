@@ -113,6 +113,29 @@ DESCRIBE="$(git -C "$SOURCE" describe --always --tags 2>/dev/null || true)"
 echo "DPC++ source commit: $COMMIT${DESCRIBE:+ ($DESCRIBE)}"
 
 mkdir -p "$BUILD"
+HOST_SYSROOT="$(realpath -e "$("$CXX_BIN" -print-sysroot)")"
+[[ -n "$HOST_SYSROOT" && -d "$HOST_SYSROOT" && "$HOST_SYSROOT" -ef "$("$CC_BIN" -print-sysroot)" ]] || {
+  echo "DPC++ requires matching Conda C and C++ sysroots." >&2
+  exit 2
+}
+
+PROBE_DIR="$(mktemp -d)"
+trap 'rm -rf "$PROBE_DIR"' EXIT
+HAVE_MALLINFO2=OFF
+if printf '#include <malloc.h>\nint main() { return (int)mallinfo2().uordblks; }\n' | \
+   env -u CPATH -u CPLUS_INCLUDE_PATH -u LIBRARY_PATH "$CXX_BIN" \
+   "--sysroot=$HOST_SYSROOT" -x c++ - -o "$PROBE_DIR/mallinfo2" >/dev/null 2>&1; then
+  HAVE_MALLINFO2=ON
+fi
+
+# Discard feature probes made against a different or implicit host sysroot.
+if [[ -f "$BUILD/CMakeCache.txt" ]] && \
+   ! grep -Fxq "CMAKE_SYSROOT:PATH=$HOST_SYSROOT" "$BUILD/CMakeCache.txt"; then
+  rm -f "$BUILD/CMakeCache.txt"
+fi
+
+echo "DPC++ host sysroot: $HOST_SYSROOT"
+echo "DPC++ mallinfo2: $HAVE_MALLINFO2"
 read -r -a EXTRA_CONFIGURE <<< "${DPCPP_CONFIGURE_ARGS:-}"
 
 CONFIGURE_CMD=(
@@ -136,6 +159,10 @@ if (( WANT_HIP )) && [[ -n "${ROCM_PATH:-}" ]]; then
   CONFIGURE_CMD+=("-DUR_HIP_ROCM_DIR=$ROCM_PATH")
 fi
 CONFIGURE_CMD+=("${EXTRA_CONFIGURE[@]}")
+CONFIGURE_CMD+=(
+  "-DCMAKE_SYSROOT:PATH=$HOST_SYSROOT"
+  "-DHAVE_MALLINFO2:BOOL=$HAVE_MALLINFO2"
+)
 
 # The host compiler uses Conda's flags; device runtimes must not inherit them.
 device_scopes=(BUILTINS_spirv64-unknown-unknown RUNTIMES_spirv64-unknown-unknown)
@@ -220,6 +247,12 @@ if (( WANT_CUDA )) && [[ -n "${CUDA_PATH:-}" ]]; then
   fi
 elif (( configure_status != 0 )); then
   exit "$configure_status"
+fi
+
+if ! grep -Fxq "CMAKE_SYSROOT:PATH=$HOST_SYSROOT" "$BUILD/CMakeCache.txt" ||
+   ! grep -Fxq "HAVE_MALLINFO2:BOOL=$HAVE_MALLINFO2" "$BUILD/CMakeCache.txt"; then
+  echo "DPC++ CMake did not retain the host sysroot and malloc feature settings." >&2
+  exit 2
 fi
 
 # Prevent external projects from importing host-only activation flags.
