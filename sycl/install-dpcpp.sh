@@ -263,14 +263,18 @@ BUILD_ENV=(env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u ASMFLAGS -u LDFLAGS
 DEVICE_PROFILE=conda-device-flags-v2
 DEVICE_PROFILE_FILE="$BUILD/runtimes/quantom-device-profile.txt"
 if [[ ! -f "$DEVICE_PROFILE_FILE" ]] || ! grep -Fxq "$DEVICE_PROFILE" "$DEVICE_PROFILE_FILE"; then
-  # Earlier configurations may have cached failed compiler feature probes.
+  clear_targets=()
   for scope in "${device_scopes[@]}"; do
     target="${scope%%_*}-${scope#*_}"
     target="${target,,}"
-    if [[ -d "$BUILD/runtimes/$target-bins" || -d "$BUILD/runtimes/$target-stamps" ]]; then
-      "${BUILD_ENV[@]}" cmake --build "$BUILD" --target "$target-clear"
+    if [[ -f "$BUILD/runtimes/$target-bins/CMakeCache.txt" ]]; then
+      clear_targets+=("$target-clear")
     fi
   done
+  if (( ${#clear_targets[@]} )); then
+    "${BUILD_ENV[@]}" cmake --build "$BUILD" --target "${clear_targets[@]}" --parallel "$JOBS"
+    CC="$CC_BIN" CXX="$CXX_BIN" cmake -S "$SOURCE/llvm" -B "$BUILD"
+  fi
   mkdir -p "$BUILD/runtimes"
   printf '%s\n' "$DEVICE_PROFILE" > "$DEVICE_PROFILE_FILE"
 fi

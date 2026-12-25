@@ -256,11 +256,16 @@ if (( LLVM_MAJOR >= 22 )); then
 
   RUNTIME_PROFILE="$BUILD/runtimes/quantom-runtime-args.txt"
   if [[ ! -f "$RUNTIME_PROFILE" ]] || ! grep -Fxq -- "$RUNTIME_CMAKE_ARGS" "$RUNTIME_PROFILE"; then
+    clear_targets=()
     for stage in builtins runtimes; do
       if [[ -f "$BUILD/runtimes/$stage-bins/CMakeCache.txt" ]]; then
-        cmake --build "$BUILD" --target "$stage-clear"
+        clear_targets+=("$stage-clear")
       fi
     done
+    if (( ${#clear_targets[@]} )); then
+      cmake --build "$BUILD" --target "${clear_targets[@]}" --parallel "$JOBS"
+      "${CMAKE_CMD[@]}"
+    fi
     mkdir -p "$BUILD/runtimes"
     printf '%s\n' "$RUNTIME_CMAKE_ARGS" > "$RUNTIME_PROFILE"
   fi
