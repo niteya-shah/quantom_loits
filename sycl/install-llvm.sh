@@ -124,9 +124,17 @@ read -r -a EXTRA_CMAKE <<< "${LLVM_CMAKE_ARGS:-}"
 
 PROJECTS='clang;lld;openmp'
 RUNTIMES=compiler-rt
+ZLIB_SUPPORT=OFF
 if (( LLVM_MAJOR >= 22 )); then
   PROJECTS='clang;lld'
   RUNTIMES='compiler-rt;openmp'
+  ZLIB_SUPPORT=FORCE_ON
+  for required in include/zlib.h lib/libz.so; do
+    [[ -f "$CONDA_PREFIX/$required" ]] || {
+      echo "Missing Conda zlib development file: $CONDA_PREFIX/$required" >&2
+      exit 2
+    }
+  done
 fi
 
 # The LLVM build does not include libc++,
@@ -161,7 +169,7 @@ CMAKE_CMD=(
   -DCLANG_TOOL_C_INDEX_TEST_BUILD=OFF
   -DCMAKE_DISABLE_FIND_PACKAGE_LibXml2=ON
   -DLLVM_ENABLE_ZSTD=OFF
-  -DLLVM_ENABLE_ZLIB=OFF
+  "-DLLVM_ENABLE_ZLIB=$ZLIB_SUPPORT"
   -DLLVM_ENABLE_LIBPFM=OFF
   "-DCMAKE_PREFIX_PATH=$CONDA_PREFIX"
   "-DCMAKE_BUILD_RPATH=$CONDA_PREFIX/lib"
@@ -179,6 +187,12 @@ fi
 CMAKE_CMD+=("${EXTRA_CMAKE[@]}")
 
 if (( LLVM_MAJOR >= 22 )); then
+  CMAKE_CMD+=(
+    "-DZLIB_ROOT=$CONDA_PREFIX"
+    "-DZLIB_INCLUDE_DIR:PATH=$CONDA_PREFIX/include"
+    "-DZLIB_LIBRARY_RELEASE:FILEPATH=$CONDA_PREFIX/lib/libz.so"
+    "-DZLIB_LIBRARY_DEBUG:FILEPATH=$CONDA_PREFIX/lib/libz.so"
+  )
   GCC_INSTALL_DIR="$(dirname "$("$CXX_BIN" -print-file-name=crtbegin.o)")"
   [[ -f "$GCC_INSTALL_DIR/crtbegin.o" ]] || {
     echo "Conda GCC runtime not found: $GCC_INSTALL_DIR" >&2
@@ -208,13 +222,17 @@ printf ' %q' "${CMAKE_CMD[@]}"
 printf '\n'
 "${CMAKE_CMD[@]}"
 
-for option in LLVM_ENABLE_LIBEDIT LLVM_ENABLE_LIBXML2 LLVM_ENABLE_ZSTD LLVM_ENABLE_ZLIB LLVM_ENABLE_LIBPFM \
+for option in LLVM_ENABLE_LIBEDIT LLVM_ENABLE_LIBXML2 LLVM_ENABLE_ZSTD LLVM_ENABLE_LIBPFM \
               CLANG_ENABLE_LIBXML2 CLANG_INCLUDE_TESTS CLANG_TOOL_C_INDEX_TEST_BUILD; do
   if ! grep -Eq "^${option}:[^=]+=OFF$" "$BUILD/CMakeCache.txt"; then
     echo "$option must be OFF for the standalone LLVM build." >&2
     exit 2
   fi
 done
+if ! grep -Eq "^LLVM_ENABLE_ZLIB:[^=]+=$ZLIB_SUPPORT$" "$BUILD/CMakeCache.txt"; then
+  echo "LLVM_ENABLE_ZLIB must be $ZLIB_SUPPORT." >&2
+  exit 2
+fi
 if ! grep -Eq '^CMAKE_DISABLE_FIND_PACKAGE_LibXml2:[^=]+=ON$' "$BUILD/CMakeCache.txt"; then
   echo "CMake must not discover LibXml2 for the standalone LLVM build." >&2
   exit 2
@@ -268,10 +286,19 @@ fi
 for artifact in "$PREFIX/lib/libLLVM.so" "$PREFIX/bin/clang" "$PREFIX/lib/libclang.so"; do
   [[ -e "$artifact" ]] || continue
   dependencies="$(ldd "$artifact")"
-  if grep -Eq 'not found|lib(edit|xml2|zstd|z)\.so' <<< "$dependencies"; then
+  forbidden='not found|lib(edit|xml2|zstd)\.so'
+  if [[ "$ZLIB_SUPPORT" == OFF ]]; then forbidden+='|libz\.so'; fi
+  if grep -Eq "$forbidden" <<< "$dependencies"; then
     echo "Unexpected standalone LLVM dependencies in $artifact:" >&2
     echo "$dependencies" >&2
     exit 2
+  fi
+  if [[ "$ZLIB_SUPPORT" == FORCE_ON ]]; then
+    zlib_path="$(awk '$1 ~ /^libz[.]so/ && $2 == "=>" { print $3; exit }' <<< "$dependencies")"
+    if [[ -n "$zlib_path" && ! "$zlib_path" -ef "$CONDA_PREFIX/lib/libz.so" ]]; then
+      echo "LLVM is linked against non-Conda zlib: $zlib_path" >&2
+      exit 2
+    fi
   fi
 done
 
@@ -281,6 +308,7 @@ done
 
 cat > "$PREFIX/quantom-llvm-info.txt" <<INFO
 build_profile=conda-minimal-v2
+zlib=$ZLIB_SUPPORT
 version=$VERSION
 ref=$REF
 commit=$COMMIT
