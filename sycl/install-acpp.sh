@@ -83,7 +83,7 @@ if ! compgen -G "$LLVM_PREFIX/lib/libLLVM.so*" >/dev/null; then
   exit 2
 fi
 
-if ! grep -Fxq 'build_profile=conda-minimal-v1' "$LLVM_PREFIX/quantom-llvm-info.txt"; then
+if ! grep -Fxq 'build_profile=conda-minimal-v2' "$LLVM_PREFIX/quantom-llvm-info.txt"; then
   echo "LLVM does not have the required standalone Conda build profile. Run setup-cluster-sycl.sh install acpp." >&2
   exit 2
 fi
@@ -238,7 +238,7 @@ if [[ ! -x "$ACPP" ]]; then
 fi
 
 cat > "$PREFIX/quantom-acpp-info.txt" <<INFO
-llvm_profile=conda-minimal-v1
+llvm_profile=conda-minimal-v2
 llvm_prefix=$LLVM_PREFIX
 adaptivecpp_ref=$REF
 adaptivecpp_commit=$COMMIT

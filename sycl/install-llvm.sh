@@ -150,6 +150,10 @@ CMAKE_CMD=(
   -DLLVM_BUILD_LLVM_DYLIB=ON
   -DLLVM_ENABLE_LIBEDIT=OFF
   -DLLVM_ENABLE_LIBXML2=OFF
+  -DCLANG_ENABLE_LIBXML2=OFF
+  -DCLANG_INCLUDE_TESTS=OFF
+  -DCLANG_TOOL_C_INDEX_TEST_BUILD=OFF
+  -DCMAKE_DISABLE_FIND_PACKAGE_LibXml2=ON
   -DLLVM_ENABLE_ZSTD=OFF
   -DLLVM_ENABLE_ZLIB=OFF
   -DLLVM_ENABLE_LIBPFM=OFF
@@ -173,12 +177,22 @@ printf ' %q' "${CMAKE_CMD[@]}"
 printf '\n'
 "${CMAKE_CMD[@]}"
 
-for option in LIBEDIT LIBXML2 ZSTD ZLIB LIBPFM; do
-  if ! grep -Eq "^LLVM_ENABLE_${option}:[^=]+=OFF$" "$BUILD/CMakeCache.txt"; then
-    echo "LLVM_ENABLE_$option must be OFF for the standalone LLVM build." >&2
+for option in LLVM_ENABLE_LIBEDIT LLVM_ENABLE_LIBXML2 LLVM_ENABLE_ZSTD LLVM_ENABLE_ZLIB LLVM_ENABLE_LIBPFM \
+              CLANG_ENABLE_LIBXML2 CLANG_INCLUDE_TESTS CLANG_TOOL_C_INDEX_TEST_BUILD; do
+  if ! grep -Eq "^${option}:[^=]+=OFF$" "$BUILD/CMakeCache.txt"; then
+    echo "$option must be OFF for the standalone LLVM build." >&2
     exit 2
   fi
 done
+if ! grep -Eq '^CMAKE_DISABLE_FIND_PACKAGE_LibXml2:[^=]+=ON$' "$BUILD/CMakeCache.txt"; then
+  echo "CMake must not discover LibXml2 for the standalone LLVM build." >&2
+  exit 2
+fi
+
+if grep -Eq '(^|[[:space:]])(-lxml2|[^[:space:]]*/libxml2\.so([.0-9]*))([[:space:]]|$)|^build bin/c-index-test:' "$BUILD/build.ninja"; then
+  echo "Unexpected libxml2 link or c-index-test target in the LLVM build graph." >&2
+  exit 2
+fi
 
 cmake --build "$BUILD" --target install --parallel "$JOBS"
 
@@ -196,15 +210,18 @@ if ! compgen -G "$PREFIX/lib/libLLVM.so*" >/dev/null; then
   exit 1
 fi
 
-dependencies="$(ldd "$PREFIX/lib/libLLVM.so")"
-if grep -Eq 'not found|lib(edit|xml2|zstd|z)\.so' <<< "$dependencies"; then
-  echo "Unexpected standalone LLVM dependencies:" >&2
-  echo "$dependencies" >&2
-  exit 2
-fi
+for artifact in "$PREFIX/lib/libLLVM.so" "$PREFIX/bin/clang" "$PREFIX/lib/libclang.so"; do
+  [[ -e "$artifact" ]] || continue
+  dependencies="$(ldd "$artifact")"
+  if grep -Eq 'not found|lib(edit|xml2|zstd|z)\.so' <<< "$dependencies"; then
+    echo "Unexpected standalone LLVM dependencies in $artifact:" >&2
+    echo "$dependencies" >&2
+    exit 2
+  fi
+done
 
 cat > "$PREFIX/quantom-llvm-info.txt" <<INFO
-build_profile=conda-minimal-v1
+build_profile=conda-minimal-v2
 version=$VERSION
 ref=$REF
 commit=$COMMIT

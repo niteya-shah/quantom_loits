@@ -239,14 +239,14 @@ require_source() {
 llvm_ready() {
     [[ -x "$LLVM_PREFIX/bin/clang++" && -x "$LLVM_PREFIX/bin/llvm-config" &&
        -f "$LLVM_PREFIX/quantom-llvm-info.txt" ]] &&
-        grep -Fxq "build_profile=conda-minimal-v1" "$LLVM_PREFIX/quantom-llvm-info.txt" &&
+        grep -Fxq "build_profile=conda-minimal-v2" "$LLVM_PREFIX/quantom-llvm-info.txt" &&
         grep -Fxq "commit=$LLVM_REF" "$LLVM_PREFIX/quantom-llvm-info.txt" &&
         grep -Fxq "requested_targets=$LLVM_TARGETS" "$LLVM_PREFIX/quantom-llvm-info.txt"
 }
 
 acpp_ready() {
     llvm_ready && [[ -x "$ACPP_PREFIX/bin/acpp" && -f "$ACPP_PREFIX/quantom-acpp-info.txt" ]] &&
-        grep -Fxq "llvm_profile=conda-minimal-v1" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
+        grep -Fxq "llvm_profile=conda-minimal-v2" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
         grep -Fxq "adaptivecpp_commit=$ACPP_REF" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
         grep -Fxq "llvm_prefix=$LLVM_PREFIX" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
         grep -Fxq "target=$GPU_BACKEND" "$ACPP_PREFIX/quantom-acpp-info.txt"
