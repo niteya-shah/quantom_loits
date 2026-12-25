@@ -145,6 +145,14 @@ configure_environment() {
     fi
     "$CONDA_PREFIX/bin/python" -c 'import yaml'
     export CMAKE_PREFIX_PATH="$CONDA_PREFIX"
+    if [[ "$REQUESTED" != dpcpp ]]; then
+        for required in include/numa.h lib/libnuma.so; do
+            if [[ ! -e "$CONDA_PREFIX/$required" ]]; then
+                echo "Missing Conda dependency: $CONDA_PREFIX/$required. Run scripts/install-env.sh $SITE torch --update." >&2
+                exit 2
+            fi
+        done
+    fi
     export ACPP_GCC_INSTALL_DIR="$(dirname "$("$CXX" -print-file-name=crtbegin.o)")"
     export ACPP_GCC_SYSROOT="$("$CXX" -print-sysroot)"
     if [[ ! -f "$ACPP_GCC_INSTALL_DIR/crtbegin.o" || ! -d "$ACPP_GCC_SYSROOT" ]]; then

@@ -26,11 +26,12 @@ commits must pass the correctness tests before the campaign. Commit the lock
 with the source.
 
 The installers default to Torch 2.13.0 and JAX 0.12.2, with GCC 13
-and native development dependencies in each Torch environment. CUDA 12.9
+and native development dependencies (including libnuma) in each Torch environment. CUDA 12.9
 and ROCm 7.2.4 development packages are installed only on the corresponding
 GPU sites. Aurora uses conda-forge DPC++ 2026.1.1 (override
-`DPCPP_VERSION` if necessary). A fresh installer
-refuses an existing environment. Use `TORCH_VERSION`, `JAX_VERSION`,
+`DPCPP_VERSION` if necessary). For existing environments, run
+`bash scripts/install-env.sh "$SITE" torch --update` to install the same
+declared dependencies and refresh the recorded locks. Use `TORCH_VERSION`, `JAX_VERSION`,
 `TORCH_INDEX_URL`, `TORCH_WHEEL`, `TRITON_WHEEL`, `JAX_SPEC` and
 `JAX_INDEX_URL` to select supported, exact platform builds where needed.
 Each environment records its package manifests. To reproduce an installation,

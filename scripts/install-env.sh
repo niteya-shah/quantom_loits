@@ -2,8 +2,13 @@
 set -e
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SITE="${1:?Usage: install-env.sh <site> <torch|jax|metrics>}"
+SITE="${1:?Usage: install-env.sh <site> <torch|jax|metrics> [--update]}"
 KIND="${2:?Specify torch, jax, or metrics}"
+MODE="${3:-}"
+if [[ $# -gt 3 || ( -n "$MODE" && "$MODE" != --update ) ]]; then
+    echo "Usage: $0 <site> <torch|jax|metrics> [--update]" >&2
+    exit 2
+fi
 TORCH_VERSION="${TORCH_VERSION:-2.13.0}"
 JAX_VERSION="${JAX_VERSION:-0.12.2}"
 DPCPP_VERSION="${DPCPP_VERSION:-2026.1.1}"
@@ -21,8 +26,13 @@ case "$KIND" in
     *) echo "Unknown environment: $KIND" >&2; exit 2 ;;
 esac
 
-if [[ -e "$PREFIX" ]]; then
-    echo "Environment already exists: $PREFIX. Use a fresh directory for installation." >&2
+if [[ "$MODE" == --update ]]; then
+    if [[ ! -d "$PREFIX/conda-meta" || -n "${CONDA_LOCK:-}" || -n "${PIP_LOCK:-}" ]]; then
+        echo "--update requires an existing environment and cannot be used with lock files." >&2
+        exit 2
+    fi
+elif [[ -e "$PREFIX" ]]; then
+    echo "Environment already exists: $PREFIX. Specify --update or use a fresh directory." >&2
     exit 2
 fi
 
@@ -34,7 +44,7 @@ if [[ "$KIND" == "torch" ]]; then
     packages+=(
         gcc_linux-64=13 gxx_linux-64=13 gcc=13 gxx=13
         make git pkg-config libboost-devel=1.88 'libhwloc=*=*default*'
-        zlib zstd libxml2-devel libffi pyyaml jinja2
+        libnuma=2.0.18 zlib zstd libxml2-devel libffi pyyaml jinja2
     )
     case "$TARGET" in
         cuda)
@@ -48,7 +58,9 @@ if [[ "$KIND" == "torch" ]]; then
         xpu) packages+=("dpcpp_impl_linux-64=$DPCPP_VERSION") ;;
     esac
 fi
-if [[ -n "${CONDA_LOCK:-}" ]]; then
+if [[ "$MODE" == --update ]]; then
+    micromamba install -y -p "$PREFIX" --override-channels --strict-channel-priority "${channels[@]}" "${packages[@]}"
+elif [[ -n "${CONDA_LOCK:-}" ]]; then
     micromamba create -y -p "$PREFIX" --file "$CONDA_LOCK"
 else
     micromamba create -y -p "$PREFIX" --override-channels --strict-channel-priority "${channels[@]}" "${packages[@]}"
@@ -58,6 +70,12 @@ export PYTHONNOUSERSITE=1
 
 case "$KIND" in
     torch)
+        for required in bin/x86_64-conda-linux-gnu-gcc bin/x86_64-conda-linux-gnu-g++ include/numa.h lib/libnuma.so; do
+            if [[ ! -e "$CONDA_PREFIX/$required" ]]; then
+                echo "Missing Conda dependency: $CONDA_PREFIX/$required" >&2
+                exit 2
+            fi
+        done
         case "$TARGET" in
             cpu) INDEX=https://download.pytorch.org/whl/cpu ;;
             cuda) INDEX=https://download.pytorch.org/whl/cu129 ;;

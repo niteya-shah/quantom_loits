@@ -149,26 +149,36 @@ CMAKE_CMD=(
   -DACPP_COMPILER_FEATURE_PROFILE=full
 )
 
-# The custom Clang used to build AdaptiveCpp can otherwise discover a different
-# system GCC than the one selected by the cluster module environment. Pin the
-# GCC installation explicitly so crt objects, libgcc, libstdc++, and headers
-# all come from the intended host GCC.
-if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
-  GCC_DRIVER_FLAG="--gcc-install-dir=$ACPP_GCC_INSTALL_DIR"
-  if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
-    GCC_DRIVER_FLAG+=" --sysroot=$ACPP_GCC_SYSROOT"
-  fi
-  CMAKE_CMD+=(
-    "-DCMAKE_C_FLAGS=$GCC_DRIVER_FLAG"
-    "-DCMAKE_CXX_FLAGS=$GCC_DRIVER_FLAG"
-    "-DCMAKE_EXE_LINKER_FLAGS=$GCC_DRIVER_FLAG"
-    "-DCMAKE_SHARED_LINKER_FLAGS=$GCC_DRIVER_FLAG"
-  )
+# Use the Conda GCC sysroot and development libraries with the custom Clang.
+: "${CONDA_PREFIX:?Activate the site Torch environment}"
+: "${ACPP_GCC_INSTALL_DIR:?Set the Conda GCC installation directory}"
+GCC_DRIVER_FLAG="--gcc-install-dir=$ACPP_GCC_INSTALL_DIR"
+if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
+  GCC_DRIVER_FLAG+=" --sysroot=$ACPP_GCC_SYSROOT"
 fi
+COMPILE_FLAGS="$GCC_DRIVER_FLAG -isystem \"$CONDA_PREFIX/include\""
+LINK_FLAGS="$GCC_DRIVER_FLAG -L\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$CONDA_PREFIX/lib\""
+CMAKE_CMD+=(
+  "-DCMAKE_C_FLAGS=$COMPILE_FLAGS"
+  "-DCMAKE_CXX_FLAGS=$COMPILE_FLAGS"
+  "-DCMAKE_EXE_LINKER_FLAGS=$LINK_FLAGS"
+  "-DCMAKE_SHARED_LINKER_FLAGS=$LINK_FLAGS"
+  "-DCMAKE_MODULE_LINKER_FLAGS=$LINK_FLAGS"
+)
 
 if [[ "${ACPP_EXPERIMENTAL_LLVM:-0}" == "1" ]]; then
   CMAKE_CMD+=(-DACPP_EXPERIMENTAL_LLVM=ON)
 fi
+
+driver_args=("--gcc-install-dir=$ACPP_GCC_INSTALL_DIR")
+if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
+  driver_args+=("--sysroot=$ACPP_GCC_SYSROOT")
+fi
+printf '#include <numa.h>\nint main() { return numa_available(); }\n' | \
+  "$LLVM_CLANGXX" "${driver_args[@]}" -isystem "$CONDA_PREFIX/include" \
+  -L"$CONDA_PREFIX/lib" -Wl,-rpath,"$CONDA_PREFIX/lib" -x c++ - -lnuma \
+  -o "$BUILD/quantom-numa-check"
+rm -f "$BUILD/quantom-numa-check"
 
 CMAKE_CMD+=("${EXTRA_CMAKE[@]}")
 CMAKE_CMD+=(
@@ -186,15 +196,12 @@ printf ' %q' "${CMAKE_CMD[@]}"
 printf '\n'
 "${CMAKE_CMD[@]}"
 
-if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
-  for cache_var in CMAKE_CXX_FLAGS CMAKE_EXE_LINKER_FLAGS; do
-    if ! grep -Fq "${cache_var}:STRING=$GCC_DRIVER_FLAG" "$BUILD/CMakeCache.txt"; then
-      echo "ERROR: CMake did not retain the requested GCC selection in $cache_var." >&2
-      echo "Expected --gcc-install-dir=$ACPP_GCC_INSTALL_DIR" >&2
-      exit 2
-    fi
-  done
-fi
+for setting in "CMAKE_CXX_FLAGS=$COMPILE_FLAGS" "CMAKE_EXE_LINKER_FLAGS=$LINK_FLAGS" "CMAKE_SHARED_LINKER_FLAGS=$LINK_FLAGS"; do
+  if ! grep -Fxq "${setting%%=*}:STRING=${setting#*=}" "$BUILD/CMakeCache.txt"; then
+    echo "CMake did not retain the Conda compiler/linker flags: $setting" >&2
+    exit 2
+  fi
+done
 
 for setting in "WITH_CUDA_BACKEND=$CUDA_ENABLED" "WITH_ROCM_BACKEND=$HIP_ENABLED"; do
   name="${setting%%=*}"
