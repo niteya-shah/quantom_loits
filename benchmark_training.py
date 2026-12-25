@@ -2,6 +2,8 @@ import argparse
 import csv
 import os
 import re
+import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -165,8 +167,6 @@ def run(args, profile_regions=False):
         return
     write_csv(output / f"{stem}.csv", rows)
     write_provenance(output / f"{stem}.json", trainer.device, framework)
-    if args.diagnostics and not profile_regions and args.backend in ("torch", "jax"):
-        diagnostic_run(output / f"{stem.replace('training_', 'diagnostics_', 1)}.log", framework)
 
 
 def print_backends(device):
@@ -217,6 +217,15 @@ def main():
 
     if args.events < 1 or args.grid_size < 2 or args.warmup < 0 or args.iterations < 1:
         parser.error("positive events/iterations, nonnegative warmup, and at least two grid points are required")
+
+    if args.diagnostics and not args.diagnostic_only and args.backend in ("torch", "jax"):
+        timing_argv = [arg for arg in sys.argv if arg != "--diagnostics"]
+        subprocess.run([sys.executable, *timing_argv], check=True)
+        implementation = args.backend + ("-eager" if args.no_compile else "")
+        stem = result_stem("diagnostics", implementation, args.device, args.events,
+                           native_threads(args.backend, args.device))
+        diagnostic_run(result_directory(args) / f"{stem}.log", args.backend)
+        return
 
     if args.backend == "jax":
         if args.regions or args.trace:
