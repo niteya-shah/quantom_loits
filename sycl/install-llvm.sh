@@ -14,12 +14,12 @@ Build an official released LLVM toolchain for AdaptiveCpp.
 
 The version must name an official LLVM release, e.g. 20.1.8. Source download is
 separate from this build step; set LLVM_SOURCE_DIR to a checkout prepared by
-fetch-llvm.sh. The build directory is preserved so interrupted Ninja builds resume.
+setup-cluster-sycl.sh. The build directory is preserved so interrupted Ninja builds resume.
 
 Environment overrides:
   LLVM_WORKDIR          persistent build root; use cluster scratch if desired
-  LLVM_SOURCE_DIR       llvm-project checkout prepared by fetch-llvm.sh (required)
-  LLVM_REF              source ref recorded in metadata (default llvmorg-<version>)
+  LLVM_SOURCE_DIR       llvm-project checkout prepared by setup-cluster-sycl.sh (required)
+  LLVM_REF              pinned source commit (required)
   LLVM_JOBS             parallel build jobs (default: all available cores)
   LLVM_LINK_JOBS        optional LLVM_PARALLEL_LINK_JOBS value
   LLVM_BUILD_TYPE       CMake build type (default: Release)
@@ -43,7 +43,7 @@ fi
 PREFIX="$1"
 TARGET_SPEC="$2"
 VERSION="$3"
-REF="${LLVM_REF:-llvmorg-${VERSION}}"
+REF="${LLVM_REF:?Set LLVM_REF to the pinned commit}"
 JOBS="${LLVM_JOBS:-$(nproc)}"
 BUILD_TYPE="${LLVM_BUILD_TYPE:-Release}"
 WORK_ROOT="${LLVM_WORKDIR:-${TMPDIR:-/tmp}/quantom-llvm-${VERSION}-${USER:-user}}"
@@ -101,19 +101,17 @@ LLVM_TARGETS_CMAKE="$(IFS=';'; echo "${UNIQUE_TARGETS[*]}")"
 
 [[ -n "$SOURCE" ]] || {
   echo "LLVM_SOURCE_DIR is required for the build step." >&2
-  echo "Download once with ./sycl/fetch-llvm.sh <source-dir> $VERSION" >&2
+  echo "Run the site fetch step first." >&2
   exit 2
 }
 [[ -f "$SOURCE/llvm/CMakeLists.txt" ]] || {
   echo "LLVM_SOURCE_DIR is not an llvm-project source tree: $SOURCE" >&2
-  echo "Run ./sycl/fetch-llvm.sh before building." >&2
+  echo "Run ./sycl/setup-cluster-sycl.sh before building." >&2
   exit 2
 }
 
-COMMIT="unknown"
-if [[ -d "$SOURCE/.git" ]] && command -v git >/dev/null 2>&1; then
-  COMMIT="$(git -C "$SOURCE" rev-parse HEAD)"
-fi
+COMMIT="$(git -C "$SOURCE" rev-parse HEAD)" || exit 2
+[[ "$REF" =~ ^[[:xdigit:]]{40}$ && "$COMMIT" == "$REF" ]] || { echo "Expected pinned source $REF, found $COMMIT" >&2; exit 2; }
 
 mkdir -p "$PREFIX" "$BUILD"
 
@@ -125,8 +123,7 @@ fi
 
 read -r -a EXTRA_CMAKE <<< "${LLVM_CMAKE_ARGS:-}"
 
-# This intentionally follows AdaptiveCpp's current source-LLVM recipe rather
-# than the older QuantOm artifact recipe. In particular we do not build libc++,
+# The LLVM build does not include libc++,
 # libc++abi, libunwind, clang-tools-extra, or libomptarget/offload runtimes.
 CMAKE_CMD=(
   cmake

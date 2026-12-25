@@ -139,13 +139,14 @@ def test_sycl_philox4x32_10_known_answer():
     device = sycl_device()
     outputs = make_theory(device)(make_params(device))
     state = native_state(outputs, seed=0, sequence=0)
-    u_x = state[5].flatten()[:4].cpu()
+    u_x = state[5].flatten()[:2].cpu()
 
     words = [0x6627E8D5, 0xE169C58D, 0xBC57AC4C, 0x9B00DBD8]
     expected = torch.tensor(
-        [(word >> 8) * (2.0**-24) for word in words], dtype=torch.float32
+        [(((a >> 5) << 26) | (b >> 6)) * 2.0**-53 for a, b in zip(words[::2], words[1::2])], dtype=torch.float64
     )
-    assert u_x.numel() == 4
+    assert u_x.numel() == 2
+    assert u_x.dtype == torch.float64
     assert torch.equal(u_x, expected)
 
 

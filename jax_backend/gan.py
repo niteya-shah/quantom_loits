@@ -1,7 +1,7 @@
 import jax
 import jax.numpy as jnp
 
-from .loits import loits_dynamic, loits_static
+from .loits import loits_dynamic
 from .theory import JAXProxyTheoryLite
 
 
@@ -11,9 +11,9 @@ def discriminator_init(key, width=64):
     layers = []
     for i, (din, dout) in enumerate(zip(dimensions, dimensions[1:])):
         limit = din**-0.5
-        w = jax.random.uniform(keys[2*i], (din, dout), dtype=jnp.float32, minval=-limit, maxval=limit)
-        b = jax.random.uniform(keys[2*i+1], (dout,), dtype=jnp.float32, minval=-limit, maxval=limit)
-        layers.append((w.astype(jnp.float64), b.astype(jnp.float64)))
+        w = jax.random.uniform(keys[2*i], (din, dout), dtype=jnp.float64, minval=-limit, maxval=limit)
+        b = jax.random.uniform(keys[2*i+1], (dout,), dtype=jnp.float64, minval=-limit, maxval=limit)
+        layers.append((w, b))
     return tuple(layers)
 
 
@@ -24,11 +24,8 @@ def discriminator(params, events):
     return events @ w + b
 
 
-def event_loss(logits, mask, real):
-    loss = jax.nn.softplus(-logits if real else logits).reshape(-1)
-    if mask is None:
-        return loss.mean()
-    return jnp.where(mask, loss, 0).sum() / mask.sum()
+def event_loss(logits, real):
+    return jax.nn.softplus(-logits if real else logits).mean()
 
 
 def adam_init(params):
@@ -49,42 +46,35 @@ def adam_step(params, grads, state):
 
 
 class JAXGANTrainer:
-    def __init__(self, backend="jax-dynamic", n_events=10000, grid_size=100, seed=0, cdf_points=10, compile=True):
-        if backend not in ("jax-dynamic", "jax-static"):
-            raise ValueError(backend)
+    def __init__(self, n_events=10000, grid_size=100, seed=0, cdf_points=10, compile=True):
         self.n_events = n_events
         self.theory = JAXProxyTheoryLite(grid_size, cdf_points)
-        dynamic = backend == "jax-dynamic"
-        partial_compile = compile and dynamic
-        full_compile = compile and not dynamic
-        theory = jax.jit(self.theory) if partial_compile else self.theory
+
+        def theory(params):
+            return self.theory(params)
+
+        theory = jax.jit(theory) if compile else theory
 
         def generate(params, key):
-            outputs = theory(params)
-            if dynamic:
-                return loits_dynamic(outputs, n_events, key, compile=compile)
-            return loits_static(outputs, n_events, key)
+            return loits_dynamic(theory(params), n_events, key, compile=compile)
 
-        def discriminator_loss(discriminator_params, real_events, fake_events):
-            real, real_mask = real_events
-            fake, fake_mask = fake_events
-            return (event_loss(discriminator(discriminator_params, real), real_mask, True)
-                    + event_loss(discriminator(discriminator_params, fake), fake_mask, False))
+        def discriminator_loss(discriminator_params, real, fake):
+            return (event_loss(discriminator(discriminator_params, real), True)
+                    + event_loss(discriminator(discriminator_params, fake), False))
 
-        def generator_term(discriminator_params, fake, valid):
-            return event_loss(discriminator(discriminator_params, fake), valid, True)
+        def generator_term(discriminator_params, fake):
+            return event_loss(discriminator(discriminator_params, fake), True)
 
-        generator_term = jax.jit(generator_term) if partial_compile else generator_term
+        generator_term = jax.jit(generator_term) if compile else generator_term
 
         def generator_loss(params, discriminator_params, key):
-            fake, valid = generate(params, key)
-            return generator_term(discriminator_params, fake, valid)
+            return generator_term(discriminator_params, generate(params, key))
 
         d_grad = jax.value_and_grad(discriminator_loss)
         g_grad = jax.value_and_grad(generator_loss)
-        if partial_compile:
+        if compile:
             d_grad = jax.jit(d_grad)
-        update = jax.jit(adam_step) if partial_compile else adam_step
+        update = jax.jit(adam_step) if compile else adam_step
 
         def step(state, real_events):
             params, dp, g_opt, d_opt, key = state
@@ -94,7 +84,7 @@ class JAXGANTrainer:
             dp, d_opt = update(dp, dg, d_opt)
             g_loss, gg = g_grad(params, dp, k2)
             params, g_opt = update(params, gg, g_opt)
-            count = fake[0].shape[0] if fake[1] is None else fake[1].sum()
+            count = fake.shape[0]
             return (params, dp, g_opt, d_opt, key), (d_loss, g_loss), count
 
         key, kd, kr = jax.random.split(jax.random.key(seed), 3)
@@ -102,15 +92,9 @@ class JAXGANTrainer:
         dp = discriminator_init(kd)
         self.state = (params, dp, adam_init(params), adam_init(dp), key)
         true_params = jnp.array([[0.67, 0.20, 0.23, 0.67, 0.50]], dtype=jnp.float64)
-        self.generate = jax.jit(generate) if full_compile else generate
+        self.generate = generate
         self.real_events = self.generate(true_params, kr)
-        self._step = jax.jit(step) if full_compile else step
-
-    def snapshot_generator_params(self):
-        return self.state[0]
-
-    def restore_generator_params(self, params):
-        self.state = (params, *self.state[1:])
+        self._step = step
 
     def step(self):
         self.state, losses, self.generated_events = self._step(self.state, self.real_events)

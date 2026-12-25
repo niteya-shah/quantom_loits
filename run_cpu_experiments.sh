@@ -1,12 +1,28 @@
 #!/usr/bin/env bash
-
+set -e
 
 # Run from inside an allocated CPU compute node/job.
 # By default all logical CPUs visible to the allocation are used, including
 # SMT siblings. Override the maximum explicitly with, for example:
 #   NTHREADS=64 ./run_cpu_experiments.sh
 
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+
 SITE="${SITE:?Set SITE explicitly, e.g. SITE=instinct or SITE=pinwheel}"
+case "$SITE" in instinct|pinwheel) ;; *) echo "Unsupported CPU site: $SITE" >&2; exit 2 ;; esac
+BACKENDS="${BACKENDS:-cpp openmp torch acpp dpcpp triton jax}"
+EXPERIMENTS="${EXPERIMENTS:-fixed strong weak}"
+TRITON_CPU_ENV="$ROOT/.envs/$SITE/triton-cpu"
+JAX_ENV="$ROOT/.envs/$SITE/jax"
+export TRITON_HOME="$ROOT/.cache/$SITE/triton"
+export TRITON_CACHE_DIR="$TRITON_HOME/cache"
+REGIONS="${REGIONS:-1}"
+DIAGNOSTICS="${DIAGNOSTICS:-1}"
+PLOT="${PLOT:-1}"
+
+enabled() { [[ " $BACKENDS " == *" $1 "* ]]; }
+experiment_enabled() { [[ " $EXPERIMENTS " == *" $1 "* ]]; }
 GRID="${GRID:-100}"
 WARMUP="${WARMUP:-5}"
 ITERS="${ITERS:-20}"
@@ -16,8 +32,8 @@ STRONG_EVENTS="${STRONG_EVENTS:-100000}"
 EVENTS_PER_THREAD="${EVENTS_PER_THREAD:-10000}"
 read -r -a FIXED_EVENTS <<< "${FIXED_EVENTS:-10000 100000 1000000 10000000}"
 
-ACPP_VARIANT="${ACPP_VARIANT:-acpp-${SITE}-cpu}"
-DPCPP_VARIANT="${DPCPP_VARIANT:-dpcpp-${SITE}-cpu}"
+ACPP_VARIANT="acpp-${SITE}-cpu"
+DPCPP_VARIANT="dpcpp-${SITE}-cpu"
 
 OUTPUT_ROOT="${OUTPUT_ROOT:-results/training}"
 PLOTS="${PLOTS:-results/plots/${SITE}}"
@@ -57,6 +73,7 @@ cores = sorted(
     (sorted(cpus) for cpus in by_core.values()),
     key=lambda cpus: cpus[0],
 )
+print(len(cores))
 max_siblings = max((len(cpus) for cpus in cores), default=0)
 for sibling in range(max_siblings):
     for cpus in cores:
@@ -65,6 +82,8 @@ for sibling in range(max_siblings):
 PY
 )
 
+PHYSICAL_THREADS="${LOGICAL_CPUS[0]:-0}"
+LOGICAL_CPUS=("${LOGICAL_CPUS[@]:1}")
 AVAILABLE_THREADS="${#LOGICAL_CPUS[@]}"
 if (( AVAILABLE_THREADS == 0 )); then
     echo "ERROR: no logical CPUs are visible to this process." >&2
@@ -80,6 +99,16 @@ if (( NTHREADS > AVAILABLE_THREADS )); then
     echo "ERROR: requested NTHREADS=$NTHREADS but only $AVAILABLE_THREADS logical CPUs are visible." >&2
     exit 2
 fi
+
+if (( PHYSICAL_THREADS < NTHREADS )); then
+    DEFAULT_FIXED_THREADS="$PHYSICAL_THREADS $NTHREADS"
+else
+    DEFAULT_FIXED_THREADS="$NTHREADS"
+fi
+read -r -a FIXED_THREAD_COUNTS <<< "${FIXED_THREADS:-$DEFAULT_FIXED_THREADS}"
+for t in "${FIXED_THREAD_COUNTS[@]}"; do
+    [[ "$t" =~ ^[1-9][0-9]*$ ]] && (( t <= NTHREADS )) || { echo "Invalid FIXED_THREADS=$t" >&2; exit 2; }
+done
 
 THREADS=()
 t=1
@@ -124,6 +153,8 @@ keys = (
     "compact_items_per_lane",
 )
 actual = tuple(int(metadata.get(key, -1)) for key in keys)
+if metadata.get("rng_dtype") != "float64":
+    raise SystemExit(f"{variant}: rebuild for FP64 RNG")
 if actual != expected:
     raise SystemExit(
         f"{variant}: stale/non-final launch geometry {actual}; expected {expected}"
@@ -138,8 +169,8 @@ PY
 # Final CPU launch geometry:
 #   AdaptiveCpp: VJP 1x8, compaction 16x4
 #   DPC++:       VJP 8x4, compaction 8x4
-verify_sycl_variant "$ACPP_VARIANT" 1 8 16 4
-verify_sycl_variant "$DPCPP_VARIANT" 8 4 8 4
+if enabled acpp; then verify_sycl_variant "$ACPP_VARIANT" 1 8 16 4; fi
+if enabled dpcpp; then verify_sycl_variant "$DPCPP_VARIANT" 8 4 8 4; fi
 
 export OMP_PLACES=threads
 export OMP_PROC_BIND=spread
@@ -161,8 +192,8 @@ echo "============================================================"
 
 echo
 echo "Building C++ and OpenMP backends"
-make build-cpp
-make build-openmp
+if enabled cpp; then make build-cpp; fi
+if enabled openmp; then make build-openmp; fi
 
 run_benchmark() {
     local backend="$1"
@@ -170,6 +201,7 @@ run_benchmark() {
     local threads="$3"
     local experiment="$4"
     local variant="${5:-}"
+    local mode="${6:-compiled}"
     local cpus
     cpus="$(cpu_list_for_threads "$threads")"
 
@@ -204,25 +236,30 @@ run_benchmark() {
         )
     fi
 
-    local region_args=()
+    local flags=()
+    local runner=(python benchmark_training.py --backend "$backend")
+    if [[ "$backend" == "triton" ]]; then
+        runner=(micromamba run -p "$TRITON_CPU_ENV" bash -c
+            'export TRITON_HOME="$CONDA_PREFIX/.triton" TRITON_CACHE_DIR="$CONDA_PREFIX/.triton/cache" TRITON_DEFAULT_BACKEND=cpu; exec python "$@"'
+            _ benchmark_training.py --backend triton)
+    elif [[ "$backend" == "jax" ]]; then
+        runner=(micromamba run -p "$JAX_ENV" python benchmark_jax.py)
+    fi
+    if [[ "$mode" == "eager" ]]; then flags+=(--no-compile); fi
     if [[ "$experiment" == "fixed" ]]; then
-        region_args+=(--regions)
+        if [[ "$REGIONS" == "1" && "$backend" != "jax" && "$mode" != "eager" ]]; then
+            flags+=(--regions)
+        fi
+        if [[ "$DIAGNOSTICS" == "1" && ( "$backend" == "torch" || "$backend" == "jax" ) ]]; then
+            flags+=(--diagnostics)
+        fi
     fi
 
-    taskset -c "$cpus" \
-        env "${env_args[@]}" \
-        python benchmark_training.py \
-            --backend "$backend" \
-            --device cpu \
-            --events "$events" \
-            --grid-size "$GRID" \
-            --warmup "$WARMUP" \
-            --iterations "$ITERS" \
-            --seed "$SEED" \
-            --site "$SITE" \
-            --experiment "$experiment" \
-            --output "$OUTPUT_ROOT" \
-            "${region_args[@]}"
+    taskset -c "$cpus" env "${env_args[@]}" PYTHONNOUSERSITE=1 \
+        "${runner[@]}" --device cpu --events "$events" --grid-size "$GRID" \
+        --warmup "$WARMUP" --iterations "$ITERS" --seed "$SEED" --site "$SITE" \
+        --experiment "$experiment" --output "$OUTPUT_ROOT" "${flags[@]}"
+
 }
 
 run_parallel_backends() {
@@ -230,63 +267,55 @@ run_parallel_backends() {
     local threads="$2"
     local experiment="$3"
 
-    run_benchmark openmp "$events" "$threads" "$experiment"
-    run_benchmark torch "$events" "$threads" "$experiment"
-    run_benchmark sycl "$events" "$threads" "$experiment" "$ACPP_VARIANT"
-    run_benchmark sycl "$events" "$threads" "$experiment" "$DPCPP_VARIANT"
+    if enabled openmp; then run_benchmark openmp "$events" "$threads" "$experiment"; fi
+    if enabled torch; then run_benchmark torch "$events" "$threads" "$experiment"; fi
+    if enabled acpp; then run_benchmark sycl "$events" "$threads" "$experiment" "$ACPP_VARIANT"; fi
+    if enabled dpcpp; then run_benchmark sycl "$events" "$threads" "$experiment" "$DPCPP_VARIANT"; fi
+    if enabled triton; then run_benchmark triton "$events" "$threads" "$experiment"; fi
+    if enabled jax; then run_benchmark jax "$events" "$threads" "$experiment"; fi
+    if [[ "$experiment" == "fixed" ]]; then
+        if enabled torch; then run_benchmark torch "$events" "$threads" "$experiment" "" eager; fi
+        if enabled jax; then run_benchmark jax "$events" "$threads" "$experiment" "" eager; fi
+    fi
 }
 
-echo
-echo "============================================================"
-echo "1. Fixed-resource scaling"
-echo "============================================================"
+if experiment_enabled fixed; then
+    for events in "${FIXED_EVENTS[@]}"; do
+        if enabled cpp; then run_benchmark cpp "$events" 1 fixed; fi
+        for threads in "${FIXED_THREAD_COUNTS[@]}"; do
+            run_parallel_backends "$events" "$threads" fixed
+        done
+    done
+fi
 
-for events in "${FIXED_EVENTS[@]}"; do
-    run_benchmark cpp "$events" "$NTHREADS" fixed
-    run_parallel_backends "$events" "$NTHREADS" fixed
-done
+if experiment_enabled strong; then
+    if enabled cpp; then run_benchmark cpp "$STRONG_EVENTS" 1 strong; fi
+    for threads in "${THREADS[@]}"; do
+        run_parallel_backends "$STRONG_EVENTS" "$threads" strong
+    done
+fi
 
-echo
-echo "============================================================"
-echo "2. Strong scaling"
-echo "   Fixed workload: $STRONG_EVENTS events"
-echo "============================================================"
+if experiment_enabled weak; then
+    for threads in "${THREADS[@]}"; do
+        events=$((threads * EVENTS_PER_THREAD))
+        run_parallel_backends "$events" "$threads" weak
+    done
+fi
 
-run_benchmark cpp "$STRONG_EVENTS" 1 strong
-for threads in "${THREADS[@]}"; do
-    run_parallel_backends "$STRONG_EVENTS" "$threads" strong
-done
-
-echo
-echo "============================================================"
-echo "3. Weak scaling"
-echo "   $EVENTS_PER_THREAD events/thread"
-echo "============================================================"
-
-for threads in "${THREADS[@]}"; do
-    events=$((threads * EVENTS_PER_THREAD))
-    run_parallel_backends "$events" "$threads" weak
-done
-
-echo
-echo "============================================================"
-echo "4. Generate plots"
-echo "============================================================"
-
-python - <<PY
-from plotting.plot_ss import generate
-assert generate("$OUTPUT_ROOT", "$PLOTS/strong.png", site="$SITE")
-PY
-
-python - <<PY
-from plotting.plot_ws import generate
-assert generate("$OUTPUT_ROOT", "$PLOTS/weak.png", site="$SITE")
-PY
-
-python - <<PY
-from plotting.plot_fixed_resource import generate
-assert generate(["$OUTPUT_ROOT"], "$PLOTS/fixed.png", cpu=True, site="$SITE")
-PY
+if [[ "$PLOT" == "1" ]]; then
+    python - "$OUTPUT_ROOT" "$PLOTS" "$SITE" "${FIXED_THREAD_COUNTS[@]}" <<'PYTHON'
+import sys
+from plotting.plot_ss import generate as strong
+from plotting.plot_ws import generate as weak
+from plotting.plot_fixed_resource import generate as fixed
+root, plots, site, *threads = sys.argv[1:]
+strong(root, f"{plots}/strong.png", site=site)
+weak(root, f"{plots}/weak.png", site=site)
+fixed([root], f"{plots}/fixed.png", cpu=True, site=site)
+for count in threads:
+    fixed([root], f"{plots}/fixed_t{count}.png", cpu=True, site=site, threads=count)
+PYTHON
+fi
 
 echo
 echo "Done."

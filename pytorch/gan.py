@@ -9,14 +9,14 @@ from .theory import TorchProxyTheoryLite
 
 
 class Discriminator(nn.Module):
-    def __init__(self, width=64):
+    def __init__(self, width=64, device="cpu"):
         super().__init__()
         self.net = nn.Sequential(
-            nn.Linear(2, width),
+            nn.Linear(2, width, device=device, dtype=torch.float64),
             nn.GELU(),
-            nn.Linear(width, width),
+            nn.Linear(width, width, device=device, dtype=torch.float64),
             nn.GELU(),
-            nn.Linear(width, 1),
+            nn.Linear(width, 1, device=device, dtype=torch.float64),
         )
 
     def forward(self, events):
@@ -54,7 +54,7 @@ class GANTrainer:
             compile=compile and backend == "torch" and profile_regions,
             profile_regions=profile_regions,
         )
-        self.discriminator = Discriminator().to(device=self.device, dtype=torch.float64)
+        self.discriminator = Discriminator(device=self.device)
         self.params = nn.Parameter(
             torch.tensor([[0.45, 0.35, 0.35, 0.55, 0.35]], device=self.device, dtype=torch.float64)
         )
@@ -96,13 +96,6 @@ class GANTrainer:
 
     def _region(self, name):
         return record_function(name) if self.profile_regions else nullcontext()
-
-    def snapshot_generator_params(self):
-        return self.params.detach().clone()
-
-    def restore_generator_params(self, params):
-        with torch.no_grad():
-            self.params.copy_(params)
 
     def step(self):
         with self._region("gan::discriminator_step"):

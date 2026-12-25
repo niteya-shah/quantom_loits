@@ -22,16 +22,14 @@ from plotting.plotting_tools import clustered_positions, event_legend, plot_runt
 
 
 GPU_DEVICE_LABELS = {
-    "athena": "NVIDIA A100",
-    "polaris": "NVIDIA A100",
-    "illyad": "NVIDIA H100",
+    "mercury": "NVIDIA H200 (Mercury)",
+    "phoenix": "NVIDIA H200 (Phoenix)",
     "odyssey": "AMD MI300A",
     "aurora": "Intel PVC1550",
 }
 GPU_DEVICE_ORDER = {
-    "athena": 0,
-    "polaris": 0,
-    "illyad": 1,
+    "mercury": 0,
+    "phoenix": 0,
     "odyssey": 2,
     "aurora": 3,
 }
@@ -165,18 +163,21 @@ def _gpu_device_title(site, series):
     return device.upper()
 
 
-def generate(inputs, output, cpu, site=None):
+def generate(inputs, output, cpu, site=None, threads=None):
     rows = rows_for_experiment(load_rows(inputs), "fixed")
     if site is not None:
         rows = rows_for_site(rows, site)
     rows = rows_for_device(rows, cpu)
+    if threads is not None:
+        rows = [row for row in rows if row.get("backend") == "cpp" or str(row.get("threads")) == str(threads)]
     series = fixed_resource_series(rows, cpu)
     if not series:
         return False
 
     stage_samples = per_iteration_stage_samples(rows)
     training = training_samples(rows)
-    if not stage_samples or not training:
+    series = [key for key in series if any(sample_key == key for sample_key, _ in stage_samples)]
+    if not series or not stage_samples or not training:
         return False
 
     # Keep only event sizes with complete timing and region data across every
@@ -308,7 +309,7 @@ def generate(inputs, output, cpu, site=None):
             positions,
         )
         ax[1].set_xticklabels(
-            [_cpu_implementation_label(key) for key in series],
+            [f"{_cpu_implementation_label(key)} ({key[4]}T)" if key[4] else _cpu_implementation_label(key) for key in series],
             rotation=30,
             ha="center",
         )

@@ -50,20 +50,18 @@ Allocation allocate_counts(const double* restrict weights,
   return {nmax, active};
 }
 
-void fill_uniform(float* restrict values,
+void fill_uniform(double* restrict values,
                   int64_t count,
                   uint64_t seed,
                   uint64_t stream) {
-  const int64_t blocks = (count + 3) / 4;
+  const int64_t blocks = (count + 1) / 2;
 #pragma omp parallel for schedule(static)
   for (int64_t block = 0; block < blocks; ++block) {
     const auto random = quantom::rng::philox4x32_10(
         static_cast<uint64_t>(block), stream, seed);
-    const int64_t base = block * 4;
-    if (base < count) values[base] = quantom::rng::uniform_float(random.x0);
-    if (base + 1 < count) values[base + 1] = quantom::rng::uniform_float(random.x1);
-    if (base + 2 < count) values[base + 2] = quantom::rng::uniform_float(random.x2);
-    if (base + 3 < count) values[base + 3] = quantom::rng::uniform_float(random.x3);
+    const int64_t base = block * 2;
+    if (base < count) values[base] = quantom::rng::uniform_double(random.x0, random.x1);
+    if (base + 1 < count) values[base + 1] = quantom::rng::uniform_double(random.x2, random.x3);
   }
 }
 
@@ -165,7 +163,7 @@ void cdf_q(const double* restrict bins,
 
 void interpolate_x(const double* restrict bins,
                    const double* restrict cdf,
-                   const float* restrict u,
+                   const double* restrict u,
                    const int64_t* restrict counts,
                    int64_t nmax,
                    double* restrict dense,
@@ -199,7 +197,7 @@ void interpolate_x(const double* restrict bins,
 
 void interpolate_q(const double* restrict bins,
                    const double* restrict cdf,
-                   const float* restrict u,
+                   const double* restrict u,
                    const int64_t* restrict counts,
                    int64_t nmax,
                    double* restrict dense,
@@ -287,7 +285,7 @@ void interpolation_vjp_x(const double* restrict grad_events,
                          const int64_t* restrict row_offsets,
                          const double* restrict bins,
                          const double* restrict cdf,
-                         const float* restrict u,
+                         const double* restrict u,
                          const int16_t* restrict indices,
                          int64_t nmax,
                          double* restrict grad_cdf,
@@ -322,7 +320,7 @@ void interpolation_vjp_q(const double* restrict grad_events,
                          const int64_t* restrict row_offsets,
                          const double* restrict bins,
                          const double* restrict cdf,
-                         const float* restrict u,
+                         const double* restrict u,
                          const int16_t* restrict indices,
                          int64_t nmax,
                          double* restrict grad_cdf,

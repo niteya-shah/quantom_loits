@@ -1,52 +1,8 @@
 #!/usr/bin/env bash
+set -e
 
 
-# QuantOm SYCL cluster helper.
-#
-# Source download and compiler builds are deliberately separate:
-#
-#   ./sycl/setup-cluster-sycl.sh polaris fetch all
-#   ./sycl/setup-cluster-sycl.sh polaris build all
-#
-#   ./sycl/setup-cluster-sycl.sh odyssey fetch all
-#   ./sycl/setup-cluster-sycl.sh odyssey build all
-#
-#   ./sycl/setup-cluster-sycl.sh illyad fetch acpp
-#   ./sycl/setup-cluster-sycl.sh illyad build acpp
-#
-#   ./sycl/setup-cluster-sycl.sh athena fetch all
-#   ./sycl/setup-cluster-sycl.sh athena build all
-#
-#   ./sycl/setup-cluster-sycl.sh instinct fetch all
-#   ./sycl/setup-cluster-sycl.sh instinct build all
-#
-# Fetching is network-facing and idempotent. Building performs no git fetch or
-# clone. LLVM and AdaptiveCpp build directories are preserved, so rerunning an
-# interrupted build resumes the existing Ninja/CMake build instead of deleting it.
-#
-# Aurora uses the site DPC++ toolchain for PVC; AdaptiveCpp remains disabled:
-#
-#   ./sycl/setup-cluster-sycl.sh aurora build dpcpp
-
-###############################################################################
-# SITE MODULES
-#
-# Fill these in once the correct module stacks are known. Fetch mode does not
-# invoke these functions, so source can be downloaded independently of the GPU
-# software environment.
-###############################################################################
-
-modules_polaris() {
-    # module purge
-    # module load <gcc-module>
-    # module load <cmake-module>
-    # module load <ninja/module or conda environment>
-    # module load <boost-module>
-    # module load <cuda-module>
-    # export CUDA_PATH=/path/to/cuda   # only if the module does not export it
-    :
-}
-
+# Fetch exact pinned sources, then build within the site's toolchain directory.
 modules_odyssey() {
        module load gcc/13.2
        module load cmake/3.31.1
@@ -56,19 +12,9 @@ modules_odyssey() {
    :
 }
 
-modules_illyad() {
-    # Illyad is a mixed-vendor node. For this site entry we intentionally target
-    # only its NVIDIA H100. Load CUDA/GCC modules here if they are not already
-    # present in the login environment. CUDA_PATH is auto-detected from nvcc.
+modules_h200() {
+    modules_instinct
     module load cuda/12.9
-    :
-}
-
-modules_athena() {
-    # University of Oregon Athena: NVIDIA A100 (sm_80). The software stack is
-    # intentionally kept parallel to Illyad; CUDA_PATH is auto-detected from nvcc.
-    module load cuda/12.9
-    :
 }
 
 modules_instinct() {
@@ -86,51 +32,9 @@ modules_aurora() {
     module load frameworks
 }
 
-###############################################################################
-# END SITE MODULES
-###############################################################################
-
 usage() {
-    cat >&2 <<'USAGE'
-usage: ./sycl/setup-cluster-sycl.sh <polaris|odyssey|illyad|athena|instinct|aurora> <fetch|build> [all|acpp|dpcpp]
-
-Examples:
-  ./sycl/setup-cluster-sycl.sh polaris fetch all
-  ./sycl/setup-cluster-sycl.sh polaris build all
-  ./sycl/setup-cluster-sycl.sh odyssey fetch acpp
-  ./sycl/setup-cluster-sycl.sh odyssey build acpp
-  ./sycl/setup-cluster-sycl.sh illyad fetch acpp
-  ./sycl/setup-cluster-sycl.sh illyad build acpp
-  ./sycl/setup-cluster-sycl.sh athena fetch all
-  ./sycl/setup-cluster-sycl.sh athena build all
-  ./sycl/setup-cluster-sycl.sh instinct fetch all
-  ./sycl/setup-cluster-sycl.sh instinct build all
-  ./sycl/setup-cluster-sycl.sh aurora build dpcpp
-
-fetch:
-  Downloads/checks out source only. It does not load site GPU modules or build.
-  Re-running fetch does not contact the network when the requested ref is
-  already cached locally. Set FETCH_UPDATE=1 to explicitly refresh it.
-
-build:
-  Never clones or fetches source. It uses the cached source trees and preserves
-  build directories so interrupted LLVM/AdaptiveCpp/DPC++ builds can resume.
-
-Environment:
-  TOOLCHAIN_ROOT        installed toolchain root
-                        default: $HOME/.local/quantom-toolchains
-  TOOLCHAIN_SOURCE_ROOT cached source root
-                        default: $TOOLCHAIN_ROOT/sources
-  TOOLCHAIN_WORK_ROOT   persistent build workspace
-                        default: $TOOLCHAIN_ROOT/work
-  JOBS                  parallel build jobs; default: all available cores
-  LLVM_VERSION          LLVM for AdaptiveCpp; default: 20.1.8
-  ACPP_REF              AdaptiveCpp ref; default: v25.10.0
-  DPCPP_REF             intel/llvm ref; default: sycl
-  FETCH_UPDATE=1        explicitly update an already-cached source ref
-  FORCE_TOOLCHAIN=1     rerun compiler build even if install looks complete;
-                        this remains incremental and does not delete build dirs
-USAGE
+    echo "usage: $0 <instinct|pinwheel|mercury|phoenix|odyssey|aurora> <fetch|build> [all|acpp|dpcpp]" >&2
+    echo "Run scripts/pin-toolchains.sh once before fetch/build (except Aurora)." >&2
 }
 
 [[ $# -ge 2 && $# -le 3 ]] || {
@@ -161,16 +65,6 @@ case "$REQUESTED" in
 esac
 
 case "$SITE" in
-    polaris)
-        GPU_BACKEND=cuda
-        GPU_ARCH=sm_80
-        ACPP_TARGET=cuda
-        ACPP_ARCH=sm_80
-        LLVM_TARGETS=cpu,cuda
-        DPCPP_TARGETS=cuda
-        ACPP_VARIANT=acpp-polaris-a100
-        DPCPP_VARIANT=dpcpp-polaris-a100
-        ;;
     odyssey)
         GPU_BACKEND=hip
         GPU_ARCH=gfx942
@@ -181,35 +75,25 @@ case "$SITE" in
         ACPP_VARIANT=acpp-odyssey-mi300a
         DPCPP_VARIANT=dpcpp-odyssey-mi300a
         ;;
-    illyad)
+    mercury|phoenix)
         GPU_BACKEND=cuda
         GPU_ARCH=sm_90
         ACPP_TARGET=cuda
         ACPP_ARCH=sm_90
         LLVM_TARGETS=cpu,cuda
         DPCPP_TARGETS=cuda
-        ACPP_VARIANT=acpp-illyad-h100
-        DPCPP_VARIANT=dpcpp-illyad-h100
+        ACPP_VARIANT=acpp-$SITE-h200
+        DPCPP_VARIANT=dpcpp-$SITE-h200
         ;;
-    athena)
-        GPU_BACKEND=cuda
-        GPU_ARCH=sm_80
-        ACPP_TARGET=cuda
-        ACPP_ARCH=sm_80
-        LLVM_TARGETS=cpu,cuda
-        DPCPP_TARGETS=cuda
-        ACPP_VARIANT=acpp-athena-a100
-        DPCPP_VARIANT=dpcpp-athena-a100
-        ;;
-    instinct)
+    instinct|pinwheel)
         GPU_BACKEND=cpu
         GPU_ARCH=
         ACPP_TARGET=cpu
         ACPP_ARCH=
         LLVM_TARGETS=cpu
         DPCPP_TARGETS=cpu
-        ACPP_VARIANT=acpp-instinct-cpu
-        DPCPP_VARIANT=dpcpp-instinct-cpu
+        ACPP_VARIANT=acpp-$SITE-cpu
+        DPCPP_VARIANT=dpcpp-$SITE-cpu
         ;;
     aurora)
         GPU_BACKEND=xpu
@@ -236,15 +120,22 @@ esac
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-TOOLCHAIN_ROOT="${TOOLCHAIN_ROOT:-$HOME/.local/quantom-toolchains}"
-TOOLCHAIN_SOURCE_ROOT="${TOOLCHAIN_SOURCE_ROOT:-$TOOLCHAIN_ROOT/sources}"
-TOOLCHAIN_WORK_ROOT="${TOOLCHAIN_WORK_ROOT:-$TOOLCHAIN_ROOT/work}"
+TOOLCHAIN_ROOT="${TOOLCHAIN_ROOT:-$ROOT/.toolchains}"
+TOOLCHAIN_SOURCE_ROOT="$TOOLCHAIN_ROOT/sources"
+TOOLCHAIN_WORK_ROOT="$TOOLCHAIN_ROOT/work"
 JOBS="${JOBS:-$(nproc)}"
-LLVM_VERSION="${LLVM_VERSION:-20.1.8}"
-ACPP_REF="${ACPP_REF:-v25.10.0}"
-DPCPP_REF="${DPCPP_REF:-sycl}"
-FORCE_TOOLCHAIN="${FORCE_TOOLCHAIN:-0}"
-
+if [[ "$SITE" != "aurora" ]]; then
+    source "$ROOT/toolchains.lock"
+    export LLVM_REF
+    for ref in "$LLVM_REF" "$ACPP_REF" "$DPCPP_REF"; do
+        [[ "$ref" =~ ^[[:xdigit:]]{40}$ ]] || { echo "Invalid toolchain commit: $ref" >&2; exit 2; }
+    done
+else
+    LLVM_VERSION=site
+    LLVM_REF=site
+    ACPP_REF=site
+    DPCPP_REF=site
+fi
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || {
     echo "ERROR: JOBS must be a positive integer" >&2
     exit 2
@@ -255,50 +146,17 @@ mkdir -p "$TOOLCHAIN_ROOT" "$TOOLCHAIN_SOURCE_ROOT" "$TOOLCHAIN_WORK_ROOT"
 SITE_ROOT="$TOOLCHAIN_ROOT/$SITE"
 mkdir -p "$SITE_ROOT"
 
-sanitize_ref() {
-    printf '%s' "$1" | tr '/:@ ' '____'
-}
+LLVM_PREFIX="$SITE_ROOT/llvm-$LLVM_REF"
+ACPP_PREFIX="$SITE_ROOT/adaptivecpp-$ACPP_REF-llvm-$LLVM_REF"
+DPCPP_PREFIX="$SITE_ROOT/dpcpp-$DPCPP_REF"
 
-LLVM_PREFIX="$SITE_ROOT/llvm-$LLVM_VERSION"
-ACPP_FLAVOR=
-if [[ "$SITE" == "instinct" ]]; then
-    ACPP_FLAVOR=-cpu
-fi
-ACPP_PREFIX="$SITE_ROOT/adaptivecpp-$(sanitize_ref "$ACPP_REF")$ACPP_FLAVOR"
-DPCPP_PREFIX="$SITE_ROOT/dpcpp"
+export LLVM_WORKDIR="$TOOLCHAIN_WORK_ROOT/$SITE/llvm-$LLVM_REF"
+export ACPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/$SITE/acpp-$ACPP_REF-llvm-$LLVM_REF"
+export DPCPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/$SITE/dpcpp-$DPCPP_REF"
 
-export LLVM_WORKDIR="${LLVM_WORKDIR:-$TOOLCHAIN_WORK_ROOT/$SITE/llvm-$LLVM_VERSION}"
-export ACPP_WORKDIR="${ACPP_WORKDIR:-$TOOLCHAIN_WORK_ROOT/$SITE/acpp-$(sanitize_ref "$ACPP_REF")$ACPP_FLAVOR-llvm-$LLVM_VERSION}"
-export DPCPP_WORKDIR="${DPCPP_WORKDIR:-$TOOLCHAIN_WORK_ROOT/$SITE/dpcpp-$(sanitize_ref "$DPCPP_REF")}"
-
-# Prefer the new shared source cache, but reuse checkouts created by the older
-# combined download/build helper when they already exist.
-default_source_or_legacy() {
-    local preferred="$1"
-    local legacy="$2"
-    local marker="$3"
-    if [[ -e "$preferred/$marker" || -d "$preferred/.git" ]]; then
-        printf '%s' "$preferred"
-    elif [[ -e "$legacy/$marker" || -d "$legacy/.git" ]]; then
-        printf '%s' "$legacy"
-    else
-        printf '%s' "$preferred"
-    fi
-}
-
-export LLVM_SOURCE_DIR="${LLVM_SOURCE_DIR:-$(default_source_or_legacy \
-    "$TOOLCHAIN_SOURCE_ROOT/llvm-project-$LLVM_VERSION" \
-    "$TOOLCHAIN_WORK_ROOT/$SITE/llvm/source" \
-    'llvm/CMakeLists.txt')}"
-export ACPP_SOURCE_DIR="${ACPP_SOURCE_DIR:-$(default_source_or_legacy \
-    "$TOOLCHAIN_SOURCE_ROOT/AdaptiveCpp-$(sanitize_ref "$ACPP_REF")" \
-    "$TOOLCHAIN_WORK_ROOT/$SITE/acpp/source" \
-    'CMakeLists.txt')}"
-export DPCPP_SOURCE_DIR="${DPCPP_SOURCE_DIR:-$(default_source_or_legacy \
-    "$TOOLCHAIN_SOURCE_ROOT/intel-llvm-$(sanitize_ref "$DPCPP_REF")" \
-    "$TOOLCHAIN_WORK_ROOT/$SITE/dpcpp/source" \
-    'buildbot/configure.py')}"
-
+export LLVM_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/llvm-$LLVM_REF"
+export ACPP_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/adaptivecpp-$ACPP_REF"
+export DPCPP_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/intel-llvm-$DPCPP_REF"
 
 configure_host_gcc() {
     local host_cc host_cxx gcc_crt gcc_libstdcpp gcc_libdir
@@ -410,16 +268,19 @@ print_config() {
 }
 
 fetch_acpp_sources() {
-    ./sycl/fetch-llvm.sh "$LLVM_SOURCE_DIR" "$LLVM_VERSION"
-    ./sycl/fetch-acpp.sh "$ACPP_SOURCE_DIR" "$ACPP_REF"
+    ./sycl/fetch-source.sh https://github.com/llvm/llvm-project.git "$LLVM_SOURCE_DIR" "$LLVM_REF"
+    ./sycl/fetch-source.sh https://github.com/AdaptiveCpp/AdaptiveCpp.git "$ACPP_SOURCE_DIR" "$ACPP_REF"
+    [[ "$(git -C "$LLVM_SOURCE_DIR" rev-parse HEAD)" == "$LLVM_REF" ]]
+    [[ "$(git -C "$ACPP_SOURCE_DIR" rev-parse HEAD)" == "$ACPP_REF" ]]
 }
 
 fetch_dpcpp_source() {
-    ./sycl/fetch-dpcpp.sh "$DPCPP_SOURCE_DIR" "$DPCPP_REF"
+    ./sycl/fetch-source.sh https://github.com/intel/llvm.git "$DPCPP_SOURCE_DIR" "$DPCPP_REF"
+    [[ "$(git -C "$DPCPP_SOURCE_DIR" rev-parse HEAD)" == "$DPCPP_REF" ]]
 }
 
 install_llvm_for_acpp() {
-    if [[ "$FORCE_TOOLCHAIN" != "1" && -x "$LLVM_PREFIX/bin/clang++" && -x "$LLVM_PREFIX/bin/llvm-config" ]]; then
+    if [[ -f "$LLVM_PREFIX/quantom-llvm-info.txt" && -x "$LLVM_PREFIX/bin/clang++" && -x "$LLVM_PREFIX/bin/llvm-config" ]]; then
         echo "LLVM already installed: $LLVM_PREFIX"
         return
     fi
@@ -431,14 +292,14 @@ install_llvm_for_acpp() {
 }
 
 install_acpp() {
-    if [[ "$FORCE_TOOLCHAIN" != "1" && -x "$ACPP_PREFIX/bin/acpp" ]]; then
+    if [[ -f "$ACPP_PREFIX/quantom-acpp-info.txt" && -x "$ACPP_PREFIX/bin/acpp" ]]; then
         echo "AdaptiveCpp already installed: $ACPP_PREFIX"
         return
     fi
 
     echo
     echo "=== Building/resuming AdaptiveCpp $ACPP_REF ==="
-    if [[ "$SITE" == "instinct" ]]; then
+    if [[ "$GPU_BACKEND" == "cpu" ]]; then
         ACPP_CPU_ONLY=1 ACPP_REF="$ACPP_REF" ACPP_JOBS="$JOBS" ./sycl/install-acpp.sh \
             "$ACPP_PREFIX" "$LLVM_PREFIX" "$ACPP_REF"
     else
@@ -448,7 +309,7 @@ install_acpp() {
 }
 
 install_dpcpp() {
-    if [[ "$FORCE_TOOLCHAIN" != "1" && -x "$DPCPP_PREFIX/bin/clang++" && -d "$DPCPP_PREFIX/lib" ]]; then
+    if [[ -f "$DPCPP_PREFIX/quantom-dpcpp-info.txt" && -x "$DPCPP_PREFIX/bin/clang++" && -d "$DPCPP_PREFIX/lib" ]]; then
         echo "DPC++ already built: $DPCPP_PREFIX"
         return
     fi
@@ -462,6 +323,8 @@ install_dpcpp() {
 build_acpp_backend() {
     echo
     echo "=== Building QuantOm AdaptiveCpp backend: $ACPP_VARIANT ==="
+    QUANTOM_TOOLCHAIN_REV="$(git -C "$ACPP_SOURCE_DIR" rev-parse HEAD)" \
+    QUANTOM_LLVM_REV="$(git -C "$LLVM_SOURCE_DIR" rev-parse HEAD)" \
     ACPP_PREFIX="$ACPP_PREFIX" LLVM_PREFIX="$LLVM_PREFIX" make build-sycl-acpp \
         SYCL_VARIANT="$ACPP_VARIANT" \
         SYCL_TARGET="$ACPP_TARGET" \
@@ -480,7 +343,7 @@ build_dpcpp_backend() {
         make build-sycl-dpcpp \
             SYCL_VARIANT="$DPCPP_VARIANT" SYCL_TARGET=xpu
     else
-        DPCPP_PREFIX="$DPCPP_PREFIX" make build-sycl-dpcpp \
+        QUANTOM_TOOLCHAIN_REV="$DPCPP_REF" DPCPP_PREFIX="$DPCPP_PREFIX" make build-sycl-dpcpp \
             SYCL_VARIANT="$DPCPP_VARIANT" \
             SYCL_TARGET="$GPU_BACKEND" \
             SYCL_ARCH="$GPU_ARCH"
@@ -520,14 +383,14 @@ fi
 
 # Build mode starts here. There are deliberately no git clone/fetch operations
 # below this point.
+if [[ "${SKIP_SITE_MODULES:-0}" != "1" ]]; then
 case "$SITE" in
-    polaris) modules_polaris ;;
     odyssey) modules_odyssey ;;
-    illyad)   modules_illyad ;;
-    athena)   modules_athena ;;
-    instinct) modules_instinct ;;
+    mercury|phoenix) modules_h200 ;;
+    instinct|pinwheel) modules_instinct ;;
     aurora)   modules_aurora ;;
 esac
+fi
 
 if [[ "$SITE" != "aurora" ]]; then
     configure_host_gcc
@@ -536,6 +399,13 @@ if [[ "$SITE" != "aurora" ]]; then
     resolve_vendor_paths
 fi
 
+if [[ "$SITE" != "aurora" && "$REQUESTED" != "dpcpp" ]]; then
+    [[ "$(git -C "$LLVM_SOURCE_DIR" rev-parse HEAD)" == "$LLVM_REF" ]]
+    [[ "$(git -C "$ACPP_SOURCE_DIR" rev-parse HEAD)" == "$ACPP_REF" ]]
+fi
+if [[ "$SITE" != "aurora" && "$REQUESTED" != "acpp" ]]; then
+    [[ "$(git -C "$DPCPP_SOURCE_DIR" rev-parse HEAD)" == "$DPCPP_REF" ]]
+fi
 print_config
 
 case "$REQUESTED" in

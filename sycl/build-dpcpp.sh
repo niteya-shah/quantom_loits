@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -e
 
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -9,8 +10,8 @@ usage() {
   echo "usage: $0 <variant> <cpu|xpu|cuda|hip> [architecture]" >&2
   echo "examples:" >&2
   echo "  $0 dpcpp-xpu xpu" >&2
-  echo "  $0 dpcpp-a100 cuda sm_80" >&2
-  echo "  $0 dpcpp-mi250 hip gfx90a" >&2
+  echo "  $0 dpcpp-mercury-h200 cuda sm_90" >&2
+  echo "  $0 dpcpp-odyssey-mi300a hip gfx942" >&2
 }
 
 if [[ $# -lt 2 || $# -gt 3 ]]; then
@@ -60,7 +61,7 @@ case "$MODE" in
     TORCH_DEVICE="xpu"
     ;;
   cuda)
-    [[ -n "$ARCH" ]] || { echo "CUDA architecture is required, e.g. sm_80" >&2; usage; exit 2; }
+    [[ -n "$ARCH" ]] || { echo "CUDA architecture is required, e.g. sm_90" >&2; usage; exit 2; }
     CXX="$(resolve_cxx "${DPCPP_CUDA_CXX:-}" clang++)"
     TARGET="nvptx64-nvidia-cuda"
     TARGET_FLAGS=(-fsycl -fsycl-targets="$TARGET" -Xsycl-target-backend "--cuda-gpu-arch=$ARCH")
@@ -69,7 +70,7 @@ case "$MODE" in
     TORCH_DEVICE="cuda"
     ;;
   hip)
-    [[ -n "$ARCH" ]] || { echo "HIP architecture is required, e.g. gfx90a" >&2; usage; exit 2; }
+    [[ -n "$ARCH" ]] || { echo "HIP architecture is required, e.g. gfx942" >&2; usage; exit 2; }
     CXX="$(resolve_cxx "${DPCPP_HIP_CXX:-}" clang++)"
     TARGET="amdgcn-amd-amdhsa"
     TARGET_FLAGS=(-fsycl -fsycl-targets="$TARGET" -Xsycl-target-backend "--offload-arch=$ARCH" -DQUANTOM_DPCPP_HIP=1 -D__HIP_PLATFORM_AMD__=1)
@@ -170,9 +171,10 @@ fi
 rm -f "$BUILD"/quantom_loits_sycl_binding*.so "$BUILD"/bindings.o "$BUILD"/build.ninja "$BUILD"/lock
 (cd "$ROOT" && QUANTOM_SYCL_VARIANT="$VARIANT" python -m sycl.build)
 
-python - "$BUILD/variant.py" "dpcpp" "$MODE" "$TORCH_DEVICE" "$ARCH" \
+QUANTOM_SYCL_COMPILER_VERSION="$("$CXX" --version 2>&1)" python - "$BUILD/variant.py" "dpcpp" "$MODE" "$TORCH_DEVICE" "$ARCH" \
   "$VJP_TEAM_SIZE" "$VJP_ITEMS_PER_LANE" "$COMPACT_TEAM_SIZE" "$COMPACT_ITEMS_PER_LANE" <<'PY'
 from pathlib import Path
+import os
 import sys
 
 (
@@ -187,6 +189,10 @@ import sys
     compact_items_per_lane,
 ) = sys.argv[1:]
 metadata = {
+    "rng_dtype": "float64",
+    "toolchain_commit": os.environ.get("QUANTOM_TOOLCHAIN_REV", ""),
+    "llvm_commit": os.environ.get("QUANTOM_LLVM_REV", ""),
+    "compiler_version": os.environ.get("QUANTOM_SYCL_COMPILER_VERSION", ""),
     "toolchain": toolchain,
     "target": target,
     "torch_device": torch_device,

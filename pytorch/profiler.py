@@ -2,6 +2,8 @@ import csv
 import time
 from pathlib import Path
 
+from experiment_utils import phase
+
 import torch
 from torch.profiler import record_function
 
@@ -78,22 +80,17 @@ class TrainingProfiler:
         elif self.device.type == "xpu":
             torch.xpu.synchronize(self.device)
 
-    def restore_generator_params(self, trainer, params):
-        trainer.restore_generator_params(params)
-        self.synchronize()
-
-    def measure(self, trainer, warmup=5, iterations=10, evolve_generator=False):
-        params = trainer.snapshot_generator_params()
+    def measure(self, trainer, warmup=5, iterations=10, diagnostics=False):
+        if diagnostics:
+            phase("warmup")
         for _ in range(warmup):
-            if not evolve_generator:
-                self.restore_generator_params(trainer, params)
             trainer.step()
         self.synchronize()
 
+        if diagnostics:
+            phase("measurement")
         samples = []
         for _ in range(iterations):
-            if not evolve_generator:
-                self.restore_generator_params(trainer, params)
             start = time.perf_counter()
             trainer.step()
             self.synchronize()
@@ -101,11 +98,8 @@ class TrainingProfiler:
             samples.append((elapsed_ms, int(trainer.generated_events)))
         return samples
 
-    def run(self, trainer, warmup=5, iterations=10, trace_path=None, evolve_generator=False):
-        params = trainer.snapshot_generator_params()
+    def run(self, trainer, warmup=5, iterations=10, trace_path=None):
         for _ in range(warmup):
-            if not evolve_generator:
-                self.restore_generator_params(trainer, params)
             trainer.step()
         self.synchronize()
 
@@ -117,8 +111,6 @@ class TrainingProfiler:
             acc_events=True,
         ) as prof:
             for _ in range(iterations):
-                if not evolve_generator:
-                    self.restore_generator_params(trainer, params)
                 with record_function("gan::training_iteration"):
                     trainer.step()
                     self.synchronize()

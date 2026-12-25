@@ -32,17 +32,12 @@ def prepare(outputs):
     return *flatten(xbins, cdf_x, nx, ny, True), *flatten(qbins, cdf_q, nx, ny, False)
 
 
-def interpolate(u, bins, cdf, cells=None, epsilon=1e-5):
+def interpolate(u, bins, cdf, epsilon=1e-5):
     m = jnp.diff(bins, axis=-1) / (jnp.diff(cdf, axis=-1) + epsilon)
     b = bins[..., :-1] - m * cdf[..., :-1]
-    if cells is None:
-        indices = (u[..., None] >= cdf[..., None, :]).sum(axis=-1) - 1
-        indices = jnp.clip(indices, 0, m.shape[-1] - 1)
-        return jnp.take_along_axis(m, indices, axis=-1) * u + jnp.take_along_axis(b, indices, axis=-1)
-    batch = jnp.arange(cells.shape[0])[:, None]
-    indices = (u[..., None] >= cdf[batch, cells]).sum(axis=-1) - 1
+    indices = (u[..., None] >= cdf[..., None, :]).sum(axis=-1) - 1
     indices = jnp.clip(indices, 0, m.shape[-1] - 1)
-    return m[batch, cells, indices] * u + b[batch, cells, indices]
+    return jnp.take_along_axis(m, indices, axis=-1) * u + jnp.take_along_axis(b, indices, axis=-1)
 
 
 def valid_events(events, mask):
@@ -53,8 +48,8 @@ def dense_events(outputs, mask, key, uniforms=None):
     xbins, cdf_x, qbins, cdf_q = prepare(outputs)
     if uniforms is None:
         kx, kq = jax.random.split(key)
-        uniforms = (jax.random.uniform(kx, mask.shape, dtype=jnp.float32),
-                    jax.random.uniform(kq, mask.shape, dtype=jnp.float32))
+        uniforms = (jax.random.uniform(kx, mask.shape, dtype=jnp.float64),
+                    jax.random.uniform(kq, mask.shape, dtype=jnp.float64))
     x = interpolate(uniforms[0], xbins, cdf_x) * mask
     q = interpolate(uniforms[1], qbins, cdf_q) * mask
     events = jnp.stack((x, q), axis=-1)
@@ -71,33 +66,4 @@ def loits_dynamic(outputs, n_events, key, uniforms=None, compile=True):
     mask = jnp.arange(int(counts.max())) < counts[..., None]
     sample = dense_events_jit if compile else dense_events
     events, valid = sample(outputs, mask, key, uniforms)
-    return events[jax.lax.stop_gradient(valid)], None
-
-
-def loits_static(outputs, n_events, key, uniforms=None):
-    counts = allocation(outputs[4], n_events)
-    ends = jnp.cumsum(counts, axis=-1)
-    slots = jnp.broadcast_to(jnp.arange(n_events), (counts.shape[0], n_events))
-    cells = jax.vmap(lambda e, s: jnp.searchsorted(e, s, side="right"))(ends, slots)
-    mask = slots < ends[:, -1:]
-    cells = jnp.minimum(cells, counts.shape[1] - 1)
-    batch = jnp.arange(counts.shape[0])[:, None]
-    xbins, cdf_x, qbins, cdf_q = prepare(outputs)
-
-    if uniforms is None:
-        kx, kq = jax.random.split(key)
-        ux = jax.random.uniform(kx, slots.shape, dtype=jnp.float32)
-        uq = jax.random.uniform(kq, slots.shape, dtype=jnp.float32)
-    else:
-        starts = ends - counts
-        local = jnp.where(mask, slots - starts[batch, cells], 0)
-        ux, uq = (u[batch, cells, local] for u in uniforms)
-
-    x = interpolate(ux, xbins, cdf_x, cells)
-    q = interpolate(uq, qbins, cdf_q, cells)
-    events = jnp.stack((x, q), axis=-1)
-    valid = valid_events(events, mask)
-    return jnp.where(valid[..., None], events, 0).reshape(-1, 2), valid.reshape(-1)
-
-
-loits_static_jit = jax.jit(loits_static, static_argnames=("n_events",))
+    return events[jax.lax.stop_gradient(valid)]

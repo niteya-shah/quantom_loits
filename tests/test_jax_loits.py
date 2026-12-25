@@ -9,12 +9,12 @@ except ImportError:
 import numpy as np
 
 from jax_backend.gan import JAXGANTrainer, discriminator, discriminator_init, event_loss
-from jax_backend.loits import allocation, loits_dynamic, loits_static, loits_static_jit
+from jax_backend.loits import allocation, loits_dynamic
 from jax_backend.theory import JAXProxyTheoryLite
 
 
 class TestJAXLOITS(unittest.TestCase):
-    def test_forward_vjp_and_masked_loss(self):
+    def test_dynamic_eager_and_jit_vjp(self):
         theory = JAXProxyTheoryLite(5, 7)
         params = jnp.array([[0.67, 0.20, 0.23, 0.67, 0.50],
                             [0.45, 0.35, 0.35, 0.55, 0.35]])
@@ -25,51 +25,33 @@ class TestJAXLOITS(unittest.TestCase):
             data = theory(p)
             return (*data[:5], data[5].at[:, 0, 1].set(False), data[6])
 
-        data = outputs(params)
-        counts = allocation(data[4], n_events)
+        counts = allocation(outputs(params)[4], n_events)
         shape = (*counts.shape, int(counts.max()))
-        uniforms = tuple(jax.random.uniform(k, shape, dtype=jnp.float32)
+        uniforms = tuple(jax.random.uniform(k, shape, dtype=jnp.float64)
                          for k in jax.random.split(key))
 
-        def dynamic(p):
-            return loits_dynamic(outputs(p), n_events, key, uniforms)[0]
+        def sample(p, compile):
+            return loits_dynamic(outputs(p), n_events, key, uniforms, compile=compile)
 
-        def static(p):
-            return loits_static_jit(outputs(p), n_events, key, uniforms)[0]
-
-        expected, eager_vjp = jax.vjp(dynamic, params)
-        padded, static_vjp = jax.vjp(static, params)
-        _, valid = loits_static_jit(data, n_events, key, uniforms)
-        eager, _ = loits_dynamic(data, n_events, key, uniforms, compile=False)
-        static_eager, static_valid = loits_static(data, n_events, key, uniforms)
-        np.testing.assert_allclose(eager, expected, rtol=1e-12, atol=1e-12)
-        np.testing.assert_allclose(static_eager[static_valid], expected, rtol=1e-12, atol=1e-12)
-        self.assertEqual(padded.shape, (params.shape[0] * n_events, 2))
-        np.testing.assert_allclose(padded[valid], expected, rtol=1e-12, atol=1e-12)
-        upstream = jax.random.normal(key, expected.shape, dtype=jnp.float64)
-        padded_upstream = jnp.zeros_like(padded).at[valid].set(upstream)
-        np.testing.assert_allclose(static_vjp(padded_upstream)[0], eager_vjp(upstream)[0],
+        eager, eager_vjp = jax.vjp(lambda p: sample(p, False), params)
+        compiled, compiled_vjp = jax.vjp(lambda p: sample(p, True), params)
+        np.testing.assert_allclose(compiled, eager, rtol=1e-12, atol=1e-12)
+        upstream = jax.random.normal(key, eager.shape, dtype=jnp.float64)
+        np.testing.assert_allclose(compiled_vjp(upstream)[0], eager_vjp(upstream)[0],
                                    rtol=2e-9, atol=2e-10)
 
-        dp = discriminator_init(key)
-        for real in (True, False):
-            a = event_loss(discriminator(dp, expected), None, real)
-            b = event_loss(discriminator(dp, padded), valid, real)
-            np.testing.assert_allclose(a, b, rtol=1e-12, atol=1e-12)
-
     def test_training(self):
-        for mode in ("jax-dynamic", "jax-static"):
-            for compile in (True, False):
-                with self.subTest(mode=mode, compile=compile):
-                    self.check_training(mode, compile)
+        for compile in (True, False):
+            with self.subTest(compile=compile):
+                self.check_training(compile)
 
-    def check_training(self, mode, compile):
-        trainer = JAXGANTrainer(mode, 100, 4, 0, 5, compile=compile)
-        before = trainer.snapshot_generator_params()
+    def check_training(self, compile):
+        trainer = JAXGANTrainer(100, 4, 0, 5, compile=compile)
+        before = trainer.state[0]
         losses = trainer.step()
         trainer.synchronize()
         self.assertTrue(np.isfinite(np.asarray(losses)).all())
-        self.assertFalse(np.array_equal(before, trainer.snapshot_generator_params()))
+        self.assertFalse(np.array_equal(before, trainer.state[0]))
 
     def test_torch_reference(self):
         try:
@@ -95,7 +77,7 @@ class TestJAXLOITS(unittest.TestCase):
         xbins, xx, qbins, qx, weights, acc = ref[:6]
         nx, ny = weights.shape[1:]
         mask = core.allocation(weights, n_events)
-        uniforms = tuple(jax.random.uniform(k, mask.shape, dtype=jnp.float32)
+        uniforms = tuple(jax.random.uniform(k, mask.shape, dtype=jnp.float64)
                          for k in jax.random.split(key))
         ux, uq = (torch.tensor(np.asarray(u)) for u in uniforms)
         cx = core.cdf_x(xbins, core.rho_x(xbins, xx), acc, True)
@@ -106,7 +88,7 @@ class TestJAXLOITS(unittest.TestCase):
                                         core.interpolation_q2(uq, cq, qbins, mask), mask)
 
         def dynamic(p):
-            return loits_dynamic(theory(p), n_events, key, uniforms)[0]
+            return loits_dynamic(theory(p), n_events, key, uniforms)
 
         candidate, pullback = jax.vjp(dynamic, params)
         np.testing.assert_allclose(candidate, events.detach().numpy(), rtol=1e-12, atol=1e-12)

@@ -184,7 +184,7 @@ def _philox_uniform_kernel(
         tl.program_id(0).to(tl.int64) * BLOCK
         + tl.arange(0, BLOCK).to(tl.int64)
     )
-    base = block * 4
+    base = block * 2
     mask = base < count
 
     block_u64 = block.to(tl.uint64)
@@ -217,16 +217,11 @@ def _philox_uniform_kernel(
             k0 = k0 + w0
             k1 = k1 + w1
 
-    scale = tl.full((BLOCK,), 5.9604644775390625e-08, tl.float64)
-    r0 = (c0 >> 8).to(tl.float64) * scale
-    r1 = (c1 >> 8).to(tl.float64) * scale
-    r2 = (c2 >> 8).to(tl.float64) * scale
-    r3 = (c3 >> 8).to(tl.float64) * scale
-
-    tl.store(output + base + 0, r0, mask=mask & (base + 0 < count))
-    tl.store(output + base + 1, r1, mask=mask & (base + 1 < count))
-    tl.store(output + base + 2, r2, mask=mask & (base + 2 < count))
-    tl.store(output + base + 3, r3, mask=mask & (base + 3 < count))
+    scale = 1.1102230246251565e-16
+    bits0 = ((c0 >> 5).to(tl.uint64) << 26) | (c1 >> 6).to(tl.uint64)
+    bits1 = ((c2 >> 5).to(tl.uint64) << 26) | (c3 >> 6).to(tl.uint64)
+    tl.store(output + base, bits0.to(tl.float64) * scale, mask=mask)
+    tl.store(output + base + 1, bits1.to(tl.float64) * scale, mask=base + 1 < count)
 
 
 @triton.jit
@@ -612,7 +607,7 @@ def _philox_uniform(
     seed_hi = (seed >> 32) & 0xFFFFFFFF
     stream_lo = stream & 0xFFFFFFFF
     stream_hi = (stream >> 32) & 0xFFFFFFFF
-    blocks = triton.cdiv(count, 4)
+    blocks = triton.cdiv(count, 2)
     grid = (triton.cdiv(blocks, _ALLOC_BLOCK),)
     _philox_uniform_kernel[grid](
         output,

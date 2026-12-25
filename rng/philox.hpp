@@ -55,9 +55,10 @@ inline Philox4x32Result philox4x32_10(uint64_t block,
   return {c0, c1, c2, c3};
 }
 
-// Use the high 24 bits so conversion to float is exact and always in [0, 1).
-inline float uniform_float(uint32_t bits) noexcept {
-  return static_cast<float>(bits >> 8) * 0x1.0p-24f;
+// Two words provide 53 bits; the resulting double is always in [0, 1).
+inline double uniform_double(uint32_t hi, uint32_t lo) noexcept {
+  const uint64_t bits = (static_cast<uint64_t>(hi >> 5) << 26) | (lo >> 6);
+  return static_cast<double>(bits) * 0x1.0p-53;
 }
 
 }  // namespace quantom::rng

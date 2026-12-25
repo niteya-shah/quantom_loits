@@ -13,7 +13,8 @@ sycl/build/
 # Generated benchmark/profiler output
 results/
 
-# Local environment/editor state
-.pixi/
-pixi.lock
+# Local environments and compiler toolchains
+.envs/
+.toolchains/
+.cache/
 *.swp

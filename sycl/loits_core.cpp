@@ -105,20 +105,18 @@ Allocation allocate_counts(const double* QUANTOM_RESTRICT weights,
   return allocation;
 }
 
-void fill_uniform(float* QUANTOM_RESTRICT values,
+void fill_uniform(double* QUANTOM_RESTRICT values,
                   int64_t count,
                   uint64_t seed,
                   uint64_t stream) {
-  const int64_t blocks = (count + 3) / 4;
+  const int64_t blocks = (count + 1) / 2;
   queue().parallel_for(sycl::range<1>(static_cast<size_t>(blocks)), [=](sycl::id<1> id) {
     const int64_t block = static_cast<int64_t>(id[0]);
     const auto random = quantom::rng::philox4x32_10(
         static_cast<uint64_t>(block), stream, seed);
-    const int64_t base = block * 4;
-    if (base < count) values[base] = quantom::rng::uniform_float(random.x0);
-    if (base + 1 < count) values[base + 1] = quantom::rng::uniform_float(random.x1);
-    if (base + 2 < count) values[base + 2] = quantom::rng::uniform_float(random.x2);
-    if (base + 3 < count) values[base + 3] = quantom::rng::uniform_float(random.x3);
+    const int64_t base = block * 2;
+    if (base < count) values[base] = quantom::rng::uniform_double(random.x0, random.x1);
+    if (base + 1 < count) values[base + 1] = quantom::rng::uniform_double(random.x2, random.x3);
   });
 }
 
@@ -224,7 +222,7 @@ void cdf_q(const double* QUANTOM_RESTRICT bins,
 
 void interpolate_x(const double* QUANTOM_RESTRICT bins,
                    const double* QUANTOM_RESTRICT cdf,
-                   const float* QUANTOM_RESTRICT u,
+                   const double* QUANTOM_RESTRICT u,
                    const int64_t* QUANTOM_RESTRICT counts,
                    int64_t nmax,
                    double* QUANTOM_RESTRICT dense,
@@ -258,7 +256,7 @@ void interpolate_x(const double* QUANTOM_RESTRICT bins,
 
 void interpolate_q(const double* QUANTOM_RESTRICT bins,
                    const double* QUANTOM_RESTRICT cdf,
-                   const float* QUANTOM_RESTRICT u,
+                   const double* QUANTOM_RESTRICT u,
                    const int64_t* QUANTOM_RESTRICT counts,
                    int64_t nmax,
                    double* QUANTOM_RESTRICT dense,
@@ -444,7 +442,7 @@ void interpolation_vjp_specialized(const double* QUANTOM_RESTRICT grad_events,
                                     const int64_t* QUANTOM_RESTRICT row_offsets,
                                     const double* QUANTOM_RESTRICT bins,
                                     const double* QUANTOM_RESTRICT cdf,
-                                    const float* QUANTOM_RESTRICT u,
+                                    const double* QUANTOM_RESTRICT u,
                                     const int16_t* QUANTOM_RESTRICT indices,
                                     double* QUANTOM_RESTRICT grad_cdf,
                                     const Shape& s) {
@@ -525,7 +523,7 @@ void interpolation_vjp_dispatch(const double* QUANTOM_RESTRICT grad_events,
                                  const int64_t* QUANTOM_RESTRICT row_offsets,
                                  const double* QUANTOM_RESTRICT bins,
                                  const double* QUANTOM_RESTRICT cdf,
-                                 const float* QUANTOM_RESTRICT u,
+                                 const double* QUANTOM_RESTRICT u,
                                  const int16_t* QUANTOM_RESTRICT indices,
                                  double* QUANTOM_RESTRICT grad_cdf,
                                  const Shape& s) {
@@ -567,7 +565,7 @@ void interpolation_vjp_x(const double* QUANTOM_RESTRICT grad_events,
                          const int64_t* QUANTOM_RESTRICT row_offsets,
                          const double* QUANTOM_RESTRICT bins,
                          const double* QUANTOM_RESTRICT cdf,
-                         const float* QUANTOM_RESTRICT u,
+                         const double* QUANTOM_RESTRICT u,
                          const int16_t* QUANTOM_RESTRICT indices,
                          int64_t nmax,
                          double* QUANTOM_RESTRICT grad_cdf,
@@ -582,7 +580,7 @@ void interpolation_vjp_q(const double* QUANTOM_RESTRICT grad_events,
                          const int64_t* QUANTOM_RESTRICT row_offsets,
                          const double* QUANTOM_RESTRICT bins,
                          const double* QUANTOM_RESTRICT cdf,
-                         const float* QUANTOM_RESTRICT u,
+                         const double* QUANTOM_RESTRICT u,
                          const int16_t* QUANTOM_RESTRICT indices,
                          int64_t nmax,
                          double* QUANTOM_RESTRICT grad_cdf,

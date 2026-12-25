@@ -6,9 +6,7 @@ usage() {
 usage: install-acpp.sh <install-prefix> <llvm-prefix> [git-ref]
 
 Build and install AdaptiveCpp against an explicit LLVM installation.
-QuantOm intentionally does not fall back to a system LLVM here: the old
-artifact required a controlled LLVM toolchain, and this installer preserves
-that behavior without machine-specific paths.
+QuantOm uses an explicit LLVM installation rather than a system LLVM.
 
 Examples:
   ./sycl/install-acpp.sh /shared/toolchains/adaptivecpp /shared/toolchains/llvm-20.1.8
@@ -17,7 +15,7 @@ Examples:
 Environment overrides:
   ACPP_REF          git ref if the third positional argument is omitted
   ACPP_WORKDIR      build root; preserved across restarts
-  ACPP_SOURCE_DIR   AdaptiveCpp checkout prepared by fetch-acpp.sh (required)
+  ACPP_SOURCE_DIR   AdaptiveCpp checkout prepared by setup-cluster-sycl.sh (required)
   ACPP_JOBS         parallel build jobs (default: all available cores)
   ACPP_BUILD_TYPE   CMake build type (default: Release)
   ACPP_CMAKE_ARGS   additional whitespace-separated CMake arguments
@@ -100,31 +98,18 @@ done
 
 [[ -n "$SOURCE" ]] || {
   echo "ACPP_SOURCE_DIR is required for the build step." >&2
-  echo "Download once with ./sycl/fetch-acpp.sh <source-dir> <git-ref>" >&2
+  echo "Run the site fetch step first." >&2
   exit 2
 }
 [[ -f "$SOURCE/CMakeLists.txt" ]] || {
   echo "ACPP_SOURCE_DIR is not an AdaptiveCpp source tree: $SOURCE" >&2
-  echo "Run ./sycl/fetch-acpp.sh before building." >&2
+  echo "Run ./sycl/setup-cluster-sycl.sh before building." >&2
   exit 2
 }
 
-if [[ -n "$REF" && -f "$SOURCE/.quantom-requested-ref" ]]; then
-  CACHED_REF="$(cat "$SOURCE/.quantom-requested-ref")"
-  if [[ "$CACHED_REF" != "$REF" ]]; then
-    echo "AdaptiveCpp source cache contains ref '$CACHED_REF', requested '$REF'." >&2
-    echo "Run ./sycl/fetch-acpp.sh '$SOURCE' '$REF' before building." >&2
-    exit 2
-  fi
-fi
-
-COMMIT="unknown"
-DESCRIBE=""
-if [[ -d "$SOURCE/.git" ]] && command -v git >/dev/null 2>&1; then
-  COMMIT="$(git -C "$SOURCE" rev-parse HEAD)"
-  DESCRIBE="$(git -C "$SOURCE" describe --always --dirty --tags 2>/dev/null || true)"
-  echo "AdaptiveCpp source commit: $COMMIT${DESCRIBE:+ ($DESCRIBE)}"
-fi
+COMMIT="$(git -C "$SOURCE" rev-parse HEAD)" || exit 2
+[[ "$REF" =~ ^[[:xdigit:]]{40}$ && "$COMMIT" == "$REF" ]] || { echo "Expected pinned source $REF, found $COMMIT" >&2; exit 2; }
+DESCRIBE="$(git -C "$SOURCE" describe --always --tags 2>/dev/null || true)"
 
 mkdir -p "$PREFIX" "$BUILD"
 if [[ -f "$BUILD/CMakeCache.txt" ]]; then
@@ -133,7 +118,7 @@ else
   echo "Creating AdaptiveCpp build directory: $BUILD"
 fi
 
-# Preserve the important part of the old working setup: AdaptiveCpp is built
+# AdaptiveCpp is built
 # by, and linked against, the same controlled LLVM installation.
 export PATH="$LLVM_PREFIX/bin:$PATH"
 export LD_LIBRARY_PATH="$LLVM_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -245,8 +230,8 @@ fi
 
 cat > "$PREFIX/quantom-acpp-info.txt" <<INFO
 llvm_prefix=$LLVM_PREFIX
-adaptivecpp_ref=${REF:-un-pinned}
-adaptivecpp_commit=${COMMIT:-unknown}
+adaptivecpp_ref=$REF
+adaptivecpp_commit=$COMMIT
 cuda_path=${CUDA_PATH:-}
 rocm_path=${ROCM_PATH:-}
 cpu_only=$CPU_ONLY

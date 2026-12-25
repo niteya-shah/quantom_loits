@@ -4,9 +4,9 @@ PYTHON ?= python
 BACKEND ?= torch
 DEVICE ?= cpu
 EVENTS ?= 100000
-GRID_SIZE ?= 10
+GRID_SIZE ?= 100
 WARMUP ?= 5
-ITERATIONS ?= 10
+ITERATIONS ?= 20
 SEED ?= 0
 SITE ?=
 EXPERIMENT ?= fixed
@@ -29,7 +29,7 @@ DPCPP_JOBS ?= $(JOBS)
 .PHONY: all \
         build build-all build-cpp build-openmp \
         install-llvm install-acpp install-dpcpp build-sycl-acpp build-sycl-dpcpp rebuild-sycl-binding list-sycl-builds \
-        test test-pytorch test-cpp test-openmp test-sycl test-rng test-triton test-triton-cpu \
+        test test-pytorch test-cpp test-openmp test-sycl test-rng test-triton test-triton-cpu test-jax \
         benchmark profile list-backends compile-check \
         plots plot-cpu plot-gpu plot-ss plot-ws \
         clean clean-cpp clean-openmp clean-sycl clean-results
@@ -50,9 +50,7 @@ build-cpp:
 build-openmp:
 	$(PYTHON) -m openmp.build
 
-# AdaptiveCpp uses a controlled source-built LLVM toolchain, as in the
-# original artifact, but without any hostname/module assumptions. LLVM target
-# selection is explicit.
+# AdaptiveCpp uses a pinned source-built LLVM toolchain.
 install-llvm:
 	@test -n "$(LLVM_PREFIX)" || { echo "LLVM_PREFIX is required" >&2; exit 2; }
 	@test -n "$(LLVM_TARGETS)" || { echo "LLVM_TARGETS is required (cpu,cuda,hip or a comma-separated combination)" >&2; exit 2; }
@@ -65,16 +63,15 @@ install-acpp:
 	ACPP_REF="$(ACPP_REF)" ACPP_JOBS="$(ACPP_JOBS)" ./sycl/install-acpp.sh "$(ACPP_PREFIX)" "$(LLVM_PREFIX)"
 
 # DPC++ follows Intel's current source-build workflow. It builds its own
-# LLVM-based SYCL toolchain with buildbot/configure.py + compile.py; it does
-# not consume LLVM_PREFIX and no longer requires the old external oneTBB setup.
+# LLVM-based SYCL toolchain with buildbot/configure.py + compile.py.
 install-dpcpp:
 	@test -n "$(DPCPP_PREFIX)" || { echo "DPCPP_PREFIX is required" >&2; exit 2; }
 	@test -n "$(DPCPP_TARGETS)" || { echo "DPCPP_TARGETS is required (cpu,xpu,cuda,hip or a comma-separated combination)" >&2; exit 2; }
 	DPCPP_REF="$(DPCPP_REF)" DPCPP_JOBS="$(DPCPP_JOBS)" ./sycl/install-dpcpp.sh "$(DPCPP_PREFIX)" "$(DPCPP_TARGETS)"
 
 # Examples:
-#   make build-sycl-acpp SYCL_VARIANT=acpp-a100 SYCL_TARGET=cuda SYCL_ARCH=sm_80
-#   make build-sycl-acpp SYCL_VARIANT=acpp-mi250 SYCL_TARGET=hip SYCL_ARCH=gfx90a
+#   make build-sycl-acpp SYCL_VARIANT=acpp-mercury-h200 SYCL_TARGET=cuda SYCL_ARCH=sm_90
+#   make build-sycl-acpp SYCL_VARIANT=acpp-odyssey-mi300a SYCL_TARGET=hip SYCL_ARCH=gfx942
 #   make build-sycl-dpcpp SYCL_VARIANT=dpcpp-xpu SYCL_TARGET=xpu
 build-sycl-acpp:
 	@test -n "$(SYCL_VARIANT)" || { echo "SYCL_VARIANT is required" >&2; exit 2; }
@@ -200,3 +197,10 @@ clean-sycl:
 # Results are intentionally not removed by `make clean`.
 clean-results:
 	rm -rf results
+
+.PHONY: test-jax paper-metrics
+test-jax:
+	$(PYTHON) -m pytest -q tests/test_jax_loits.py
+
+paper-metrics:
+	$(PYTHON) paper_metrics.py

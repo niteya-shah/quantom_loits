@@ -77,18 +77,18 @@ std::vector<at::Tensor> forward(at::Tensor x_bins,
   }
 
   const int64_t total_slots = s.batch * s.cells * allocation.nmax;
-  const auto random_options = xsec_x.options().dtype(at::kFloat);
+  const auto random_options = xsec_x.options().dtype(at::kDouble);
   at::Tensor u_x;
   at::Tensor u_q;
   {
     RegionGuard region(profile_regions, "loits::forward::random_x");
     u_x = at::empty({s.batch, s.cells, allocation.nmax}, random_options);
-    openmp_loits::fill_uniform(u_x.data_ptr<float>(), total_slots, seed, sequence * 2);
+    openmp_loits::fill_uniform(u_x.data_ptr<double>(), total_slots, seed, sequence * 2);
   }
   {
     RegionGuard region(profile_regions, "loits::forward::random_q2");
     u_q = at::empty({s.batch, s.cells, allocation.nmax}, random_options);
-    openmp_loits::fill_uniform(u_q.data_ptr<float>(), total_slots, seed, sequence * 2 + 1);
+    openmp_loits::fill_uniform(u_q.data_ptr<double>(), total_slots, seed, sequence * 2 + 1);
   }
 
   at::Tensor dense_x;
@@ -97,7 +97,7 @@ std::vector<at::Tensor> forward(at::Tensor x_bins,
     RegionGuard region(profile_regions, "loits::forward::interpolation_x");
     dense_x = at::empty({total_slots}, xsec_x.options());
     interval_x = at::empty({total_slots}, xsec_x.options().dtype(at::kShort));
-    openmp_loits::interpolate_x(x_bins.data_ptr<double>(), cdf_x.data_ptr<double>(), u_x.data_ptr<float>(), counts.data_ptr<int64_t>(),
+    openmp_loits::interpolate_x(x_bins.data_ptr<double>(), cdf_x.data_ptr<double>(), u_x.data_ptr<double>(), counts.data_ptr<int64_t>(),
                          allocation.nmax, dense_x.data_ptr<double>(), interval_x.data_ptr<int16_t>(), s);
   }
 
@@ -107,7 +107,7 @@ std::vector<at::Tensor> forward(at::Tensor x_bins,
     RegionGuard region(profile_regions, "loits::forward::interpolation_q2");
     dense_q = at::empty({total_slots}, xsec_q.options());
     interval_q = at::empty({total_slots}, xsec_q.options().dtype(at::kShort));
-    openmp_loits::interpolate_q(q_bins.data_ptr<double>(), cdf_q.data_ptr<double>(), u_q.data_ptr<float>(), counts.data_ptr<int64_t>(),
+    openmp_loits::interpolate_q(q_bins.data_ptr<double>(), cdf_q.data_ptr<double>(), u_q.data_ptr<double>(), counts.data_ptr<int64_t>(),
                          allocation.nmax, dense_q.data_ptr<double>(), interval_q.data_ptr<int16_t>(), s);
   }
 
@@ -160,7 +160,7 @@ std::vector<at::Tensor> backward(at::Tensor grad_events,
     RegionGuard region(profile_regions, "loits::backward::interpolation_x");
     grad_cdf_x = at::empty_like(cdf_x);
     openmp_loits::interpolation_vjp_x(grad_events.data_ptr<double>(), packed.data_ptr<int64_t>(), row_offsets.data_ptr<int64_t>(),
-                               x_bins.data_ptr<double>(), cdf_x.data_ptr<double>(), u_x.data_ptr<float>(),
+                               x_bins.data_ptr<double>(), cdf_x.data_ptr<double>(), u_x.data_ptr<double>(),
                                interval_x.data_ptr<int16_t>(), nmax, grad_cdf_x.data_ptr<double>(), s);
   }
 
@@ -169,7 +169,7 @@ std::vector<at::Tensor> backward(at::Tensor grad_events,
     RegionGuard region(profile_regions, "loits::backward::interpolation_q2");
     grad_cdf_q = at::empty_like(cdf_q);
     openmp_loits::interpolation_vjp_q(grad_events.data_ptr<double>(), packed.data_ptr<int64_t>(), row_offsets.data_ptr<int64_t>(),
-                               q_bins.data_ptr<double>(), cdf_q.data_ptr<double>(), u_q.data_ptr<float>(),
+                               q_bins.data_ptr<double>(), cdf_q.data_ptr<double>(), u_q.data_ptr<double>(),
                                interval_q.data_ptr<int16_t>(), nmax, grad_cdf_q.data_ptr<double>(), s);
   }
 

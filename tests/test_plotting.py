@@ -28,6 +28,10 @@ def _base(**overrides):
         "events": 100000,
         "threads": "",
         "grid_size": 100,
+        "cdf_points": 10,
+        "compilation": "eager",
+        "rng_dtype": "float64",
+        "generated_events": 100000,
         "warmup": 5,
         "iterations": 20,
         "seed": 0,
@@ -132,18 +136,6 @@ def test_synchronized_gpu_region_uses_semantic_annotation(tmp_path):
     assert data["total"] == [0.25]
 
 
-def test_legacy_region_data_is_ignored(tmp_path):
-    path = tmp_path / "regions_torch_cuda_e100000.csv"
-    base = _base(device="cuda", backend="torch", implementation="torch")
-    base.pop("region_timing")
-    rows = [
-        base | {"region": "gan::training_iteration", "occurrence": 0, "event_id": 1, "parent_event_id": "", "parent_region": "", "cpu_ms": 100.0},
-        base | {"region": "loits::forward::random_x", "occurrence": 0, "event_id": 2, "parent_event_id": 1, "parent_region": "gan::training_iteration", "cpu_ms": 1.0},
-    ]
-    _write(path, rows)
-    assert per_iteration_stage_samples(load_rows([path])) == {}
-
-
 def test_parentless_native_backward_uses_training_interval(tmp_path):
     path = tmp_path / "regions_dpcpp-aurora-pvc_xpu_e100000.csv"
     base = _base(
@@ -176,11 +168,11 @@ def test_site_is_metadata_not_filename(tmp_path):
         wall_ms=1.0,
     )
     odyssey = tmp_path / "training_torch_cuda_e100000.csv"
-    illyad_dir = tmp_path / "other"
-    illyad_dir.mkdir()
-    illyad = illyad_dir / "training_torch_cuda_e100000.csv"
+    mercury_dir = tmp_path / "other"
+    mercury_dir.mkdir()
+    mercury = mercury_dir / "training_torch_cuda_e100000.csv"
     _write(odyssey, [base | {"site": "odyssey"}])
-    _write(illyad, [base | {"site": "illyad"}])
+    _write(mercury, [base | {"site": "mercury"}])
     keys = {series_key(row) for row in load_rows([tmp_path])}
     assert ("odyssey", "torch", "torch", "cuda", "") in keys
-    assert ("illyad", "torch", "torch", "cuda", "") in keys
+    assert ("mercury", "torch", "torch", "cuda", "") in keys

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 import argparse
-import ast
 import csv
 import math
 import re
 import statistics
-import tokenize
 from collections import defaultdict
-from io import StringIO
 from pathlib import Path
 
-PAPER_SITES = ("instinct", "athena", "odyssey", "aurora")
+from experiment_utils import compilation_counts
+from source_metrics import sloc_rows
+
+PAPER_SITES = ("pinwheel", "instinct", "mercury", "phoenix", "odyssey", "aurora")
 
 STAGES = (
     ("F: Allocation", ("loits::forward::allocation",)),
@@ -33,65 +33,9 @@ STAGES = (
     ("B: Density VJP", ("loits::backward::rho_x", "loits::backward::rho_q2")),
 )
 
-PYTORCH_CORE_SYMBOLS = (
-    "EventAllocation",
-    "Density",
-    "CDF",
-    "FlattenObservable",
-    "RandomSamples",
-    "LinearInterpolation",
-    "StreamCompaction",
-    "TorchLOITSCore",
-)
-
-SLOC_FILES = {
-    "C++": {
-        "core": ("cpp/loits_core.cpp", "cpp/loits_core.hpp"),
-        "interface": ("cpp/bindings.cpp", "cpp/backend.py"),
-        "shared": ("rng/philox.hpp",),
-    },
-    "OpenMP": {
-        "core": ("openmp/loits_core.cpp", "openmp/loits_core.hpp"),
-        "interface": ("openmp/bindings.cpp", "openmp/backend.py"),
-        "shared": ("rng/philox.hpp",),
-    },
-    "SYCL": {
-        "core": ("sycl/loits_core.cpp", "sycl/loits_core.hpp"),
-        "interface": ("sycl/bindings.cpp", "sycl/backend.py", "sycl/runtime.cpp", "sycl/runtime.hpp"),
-        "shared": ("rng/philox.hpp",),
-    },
-    "Triton": {
-        "core": ("triton_backend/kernels.py",),
-        "interface": ("triton_backend/backend.py",),
-        "shared": (),
-    },
-}
-
-
-def csv_paths(root):
-    return sorted(Path(root).rglob("*.csv"))
-
-
-def parse_value(key, value):
-    if value in (None, ""):
-        return value
-    if key in {"events", "grid_size", "warmup", "iterations", "seed", "occurrence"}:
-        return int(value)
-    if key in {"wall_ms", "cpu_ms", "device_ms", "self_cpu_ms", "self_device_ms", "start_us", "end_us"}:
-        return float(value)
-    return value
-
-
 def load_rows(root, sites):
-    rows = []
-    for path in csv_paths(root):
-        with path.open(newline="") as handle:
-            for raw in csv.DictReader(handle):
-                row = {key: parse_value(key, value) for key, value in raw.items()}
-                row["_path"] = str(path)
-                if row.get("site") in sites:
-                    rows.append(row)
-    return rows
+    from plotting.common import load_rows as read_benchmarks
+    return [row for row in read_benchmarks([root]) if row["site"] in sites]
 
 
 def is_training(row):
@@ -107,7 +51,7 @@ def series_key(row, include_threads=True):
     return (
         row.get("site", ""),
         backend,
-        row.get("implementation") or backend or "unknown",
+        row["implementation"],
         row.get("device", ""),
         str(row.get("threads", "")) if include_threads else "",
     )
@@ -120,7 +64,9 @@ def impl_label(key):
     if backend == "openmp":
         return "OpenMP"
     if backend == "torch":
-        return "Torch"
+        return "Torch eager" if "-eager" in implementation else "Torch"
+    if backend == "jax":
+        return "JAX eager" if "-eager" in implementation else "JAX regional JIT"
     if backend == "triton":
         return "Triton"
     if backend == "sycl":
@@ -235,7 +181,7 @@ def stage_samples(rows):
         row for row in rows
         if is_regions(row)
         and row.get("experiment") == "fixed"
-        and (row.get("region_timing") == "synchronized_wall" or row.get("device") == "cpu")
+        and row["region_timing"] == "synchronized_wall"
     ]
     by_id = event_maps(region_rows)
     intervals = training_intervals(region_rows)
@@ -252,25 +198,28 @@ def stage_samples(rows):
         if root is None:
             continue
         by_iteration[(series_key(row), row["events"], root)][stage] += float(row.get("cpu_ms") or 0.0)
+    iteration_ms = {training_root(row, by_id, intervals): float(row.get("cpu_ms") or 0.0)
+                    for row in region_rows if row.get("region") == "gan::training_iteration"}
     grouped = defaultdict(lambda: defaultdict(list))
-    for (series, events, _root), values in by_iteration.items():
+    for (series, events, root), values in by_iteration.items():
+        grouped[(series, events)]["iteration_ms"].append(iteration_ms.get(root, 0.0))
         for stage, _regions in STAGES:
             grouped[(series, events)][stage].append(values.get(stage, 0.0))
     return grouped
 
 
-def runtime_rows(rows):
+def runtime_rows(rows, all_threads=False):
     samples = training_samples(rows, "fixed")
     selected = set(fixed_series(rows))
     output = []
     for (key, events), values in sorted(samples.items()):
-        if key not in selected:
+        if not all_threads and key not in selected:
             continue
         mean, std = mean_std(values)
         output.append({
             "site": key[0], "device": key[3], "implementation": impl_label(key),
             "backend": key[1], "variant": key[2], "threads": key[4], "events": events,
-            "mean_s": mean, "std_s": std, "samples": len(values),
+            "mean_s": mean, "median_s": statistics.median(values), "std_s": std, "samples": len(values),
         })
     return output
 
@@ -352,17 +301,15 @@ def weak_rows(rows):
 
 def stage_rows(rows):
     grouped = stage_samples(rows)
-    selected = set(fixed_series(rows))
     output = []
     for (key, events), stages in sorted(grouped.items()):
-        if key not in selected:
-            continue
         means, stds = {}, {}
         for stage, _regions in STAGES:
             mean, std = mean_std(stages.get(stage, []))
             means[stage] = 0.0 if math.isnan(mean) else mean
             stds[stage] = 0.0 if math.isnan(std) else std
         total = sum(means.values())
+        iteration_ms = mean_std(stages.get("iteration_ms", []))[0]
         forward = sum(v for name, v in means.items() if name.startswith("F: "))
         backward = sum(v for name, v in means.items() if name.startswith("B: "))
         for stage, _regions in STAGES:
@@ -375,6 +322,8 @@ def stage_rows(rows):
                 "mean_ms": mean, "std_ms": stds[stage],
                 "fraction_pct": 100.0 * mean / total if total else math.nan,
                 "profiled_total_ms": total, "forward_total_ms": forward, "backward_total_ms": backward,
+                "profiled_iteration_ms": iteration_ms,
+                "profiled_loits_fraction_pct": 100.0 * total / iteration_ms if iteration_ms > 0 else math.nan,
                 "forward_fraction_pct": 100.0 * forward / total if total else math.nan,
                 "backward_fraction_pct": 100.0 * backward / total if total else math.nan,
             })
@@ -384,7 +333,7 @@ def stage_rows(rows):
 def stage_pairwise_rows(stages):
     grouped = defaultdict(list)
     for row in stages:
-        grouped[(row["site"], row["device"], row["events"], row["direction"], row["stage"])].append(row)
+        grouped[(row["site"], row["device"], row["events"], row["direction"], row["stage"], row["threads"])].append(row)
     output = []
     for _group, values in sorted(grouped.items()):
         for baseline in values:
@@ -393,123 +342,44 @@ def stage_pairwise_rows(stages):
                     continue
                 output.append({
                     "site": baseline["site"], "device": baseline["device"], "events": baseline["events"],
-                    "direction": baseline["direction"], "stage": baseline["stage"],
+                    "direction": baseline["direction"], "stage": baseline["stage"], "threads": baseline["threads"],
                     "baseline": baseline["implementation"], "candidate": candidate["implementation"],
                     "speedup": baseline["mean_ms"] / candidate["mean_ms"],
                 })
     return output
 
 
-def python_code_lines(text):
-    code = set()
-    ignored = {tokenize.ENCODING, tokenize.ENDMARKER, tokenize.INDENT, tokenize.DEDENT,
-               tokenize.NEWLINE, tokenize.NL, tokenize.COMMENT}
-    for token in tokenize.generate_tokens(StringIO(text).readline):
-        if token.type not in ignored:
-            code.update(range(token.start[0], token.end[0] + 1))
-    return code
-
-
-def cpp_code_lines(text):
-    code = set()
-    in_block = False
-    for lineno, line in enumerate(text.splitlines(), 1):
-        i, has_code, quote, escape = 0, False, None, False
-        while i < len(line):
-            ch = line[i]
-            nxt = line[i + 1] if i + 1 < len(line) else ""
-            if in_block:
-                if ch == "*" and nxt == "/":
-                    in_block = False
-                    i += 2
-                else:
-                    i += 1
-                continue
-            if quote is not None:
-                has_code = True
-                if escape:
-                    escape = False
-                elif ch == "\\":
-                    escape = True
-                elif ch == quote:
-                    quote = None
-                i += 1
-                continue
-            if ch in {'"', "'"}:
-                quote, has_code = ch, True
-                i += 1
-                continue
-            if ch == "/" and nxt == "*":
-                in_block = True
-                i += 2
-                continue
-            if ch == "/" and nxt == "/":
-                break
-            if not ch.isspace():
-                has_code = True
-            i += 1
-        if has_code:
-            code.add(lineno)
-    return code
-
-
-def code_lines(path):
-    text = path.read_text()
-    return python_code_lines(text) if path.suffix == ".py" else cpp_code_lines(text)
-
-
-def count_files(repo, paths):
-    total = 0
-    for relative in paths:
-        path = repo / relative
-        if not path.is_file():
-            raise FileNotFoundError(f"SLOC source file is missing: {relative}")
-        total += len(code_lines(path))
-    return total
-
-
-def pytorch_sloc(repo):
-    path = repo / "pytorch/loits.py"
-    text = path.read_text()
-    all_code = python_code_lines(text)
-    tree = ast.parse(text)
-    symbol_ranges = {}
-    for node in tree.body:
-        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-            symbol_ranges[node.name] = set(range(node.lineno, node.end_lineno + 1))
-    missing = [name for name in PYTORCH_CORE_SYMBOLS if name not in symbol_ranges]
-    if missing:
-        raise RuntimeError(f"PyTorch SLOC symbols missing: {', '.join(missing)}")
-    core_lines = set()
-    for name in PYTORCH_CORE_SYMBOLS:
-        core_lines |= symbol_ranges[name]
-    core_lines &= all_code
-    interface_lines = all_code - core_lines
-    return {
-        "implementation": "PyTorch", "core_sloc": len(core_lines),
-        "interface_sloc": len(interface_lines), "shared_sloc": 0,
-        "total_sloc": len(all_code), "total_with_shared_sloc": len(all_code),
-    }
-
-
-def sloc_rows(repo):
-    rows = [pytorch_sloc(repo)]
-    for implementation, groups in SLOC_FILES.items():
-        core = count_files(repo, groups["core"])
-        interface = count_files(repo, groups["interface"])
-        shared = count_files(repo, groups["shared"])
-        rows.append({
-            "implementation": implementation, "core_sloc": core, "interface_sloc": interface,
-            "shared_sloc": shared, "total_sloc": core + interface,
-            "total_with_shared_sloc": core + interface + shared,
-        })
-    torch_total = next(row["total_with_shared_sloc"] for row in rows if row["implementation"] == "PyTorch")
-    torch_core = next(row["core_sloc"] for row in rows if row["implementation"] == "PyTorch")
+def framework_rows(rows):
+    grouped = defaultdict(list)
     for row in rows:
-        row["total_sloc_ratio_vs_pytorch"] = row["total_with_shared_sloc"] / torch_total
-        row["core_sloc_ratio_vs_pytorch"] = row["core_sloc"] / torch_core
-        row["interface_fraction_pct"] = 100.0 * row["interface_sloc"] / row["total_sloc"] if row["total_sloc"] else math.nan
-    return rows
+        if is_training(row) and row.get("experiment") == "fixed" and row.get("backend") in ("torch", "jax"):
+            grouped[row["_path"]].append(row)
+    output = []
+    for name, samples in sorted(grouped.items()):
+        first = samples[0]
+        path = Path(name)
+        log = path.with_name(path.name.replace("training_", "diagnostics_", 1)).with_suffix(".log")
+        framework = "torch" if first["backend"] == "torch" else "jax"
+        data = compilation_counts(log, framework)
+        values = [float(row["wall_ms"]) for row in samples]
+        generated = [int(row["generated_events"]) for row in samples if row.get("generated_events") not in ("", None)]
+        output.append(dict(
+            site=first["site"], device=first["device"], events=first["events"], threads=first["threads"],
+            implementation=impl_label(series_key(first)), compilation=first.get("compilation", ""),
+            mean_ms=statistics.mean(values), median_ms=statistics.median(values),
+            std_ms=mean_std(values)[1], samples=len(values),
+            distinct_generated_event_counts=len(set(generated)),
+            diagnostics_available=bool(data),
+            torch_warmup_recompile_events=data.get("warmup_recompile_events", ""),
+            torch_measurement_recompile_events=data.get("measurement_recompile_events", ""),
+            torch_measurement_graph_break_events=data.get("measurement_graph_break_events", ""),
+            torch_measurement_recompile_limit_events=data.get("measurement_recompile_limit_events", ""),
+            jax_warmup_compile_events=data.get("warmup_compile_events", ""),
+            jax_measurement_compile_events=data.get("measurement_compile_events", ""),
+            jax_measurement_region_compile_events=data.get("measurement_region_compile_events", ""),
+            jax_measurement_repeat_region_compile_events=data.get("measurement_repeat_region_compile_events", ""),
+        ))
+    return output
 
 
 def inventory_rows(rows):
@@ -552,10 +422,10 @@ def fmt(value, digits=2):
 
 def summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages):
     lines = ["# JPDC paper metrics", "", "Speedup is always defined as baseline runtime / candidate runtime.", ""]
-    lines += ["## SLOC", "", "| Implementation | Core | Interface | Shared | Total incl. shared | vs. PyTorch |",
-              "|---|---:|---:|---:|---:|---:|"]
+    lines += ["## Source metrics", "", "| Implementation | Core | Interface | Support | Total SLOC | Tokens | SLOC ratio | Token ratio |",
+              "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for row in sloc:
-        lines.append(f"| {row['implementation']} | {row['core_sloc']} | {row['interface_sloc']} | {row['shared_sloc']} | {row['total_with_shared_sloc']} | {fmt(row['total_sloc_ratio_vs_pytorch'])}x |")
+        lines.append(f"| {row['implementation']} | {row['core_sloc']} | {row['interface_sloc']} | {row['support_sloc']} | {row['total_sloc']} | {row['total_tokens']} | {fmt(row['total_sloc_ratio_vs_pytorch'])}x | {fmt(row['total_token_ratio_vs_pytorch'])}x |")
     lines += ["", "## Fixed-resource headline comparisons", ""]
     for site in PAPER_SITES:
         site_rows = [row for row in fixed if row["site"] == site]
@@ -565,7 +435,7 @@ def summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages):
         current = [row for row in site_rows if row["events"] == max_events]
         lines += [f"### {site} — {max_events:,} events", ""]
         for row in sorted(current, key=lambda item: item["mean_s"]):
-            lines.append(f"- {row['implementation']}: {row['mean_s']:.6g} s (n={row['samples']})")
+            lines.append(f"- {row['implementation']}: {row['mean_s']:.6g} s (median={row['median_s']:.6g} s, threads={row['threads'] or 'GPU'}, n={row['samples']})")
         pair_index = {(row["baseline"], row["candidate"]): row["speedup"] for row in fixed_pairs if row["site"] == site and row["events"] == max_events}
         if any(row["implementation"] == "Torch" for row in current):
             lines.append("- Torch relative to other implementations:")
@@ -579,7 +449,6 @@ def summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages):
         for site in sorted({row["site"] for row in strong}):
             site_rows = [row for row in strong if row["site"] == site]
             max_threads = max(row["threads"] for row in site_rows)
-            max_threads = 64
             lines += [f"### {site} — {max_threads} hardware threads", ""]
             for row in site_rows:
                 if row["threads"] == max_threads:
@@ -604,10 +473,10 @@ def summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages):
             max_events = max(row["events"] for row in site_rows)
             current = [row for row in site_rows if row["events"] == max_events]
             lines += [f"### {site} — {max_events:,} events", ""]
-            for implementation in sorted({row["implementation"] for row in current}):
-                impl_rows = [row for row in current if row["implementation"] == implementation]
+            for implementation, threads in sorted({(row["implementation"], row["threads"]) for row in current}):
+                impl_rows = [row for row in current if row["implementation"] == implementation and row["threads"] == threads]
                 dominant = max(impl_rows, key=lambda row: row["fraction_pct"])
-                lines.append(f"- {implementation}: dominant stage = {dominant['direction']} {dominant['stage']} ({dominant['fraction_pct']:.1f}%)")
+                lines.append(f"- {implementation} ({threads or 'GPU'}): forward {dominant['forward_total_ms']:.3f} ms, backward {dominant['backward_total_ms']:.3f} ms, profiled fraction {dominant['profiled_loits_fraction_pct']:.1f}%; dominant stage {dominant['direction']} {dominant['stage']} ({dominant['fraction_pct']:.1f}%)")
             lines.append("")
     return "\n".join(lines) + "\n"
 
@@ -618,7 +487,9 @@ def latex_macros(sloc, fixed, fixed_pairs):
         name = re.sub(r"[^A-Za-z]", "", row["implementation"])
         lines.append(rf"\newcommand{{\Sloc{name}Core}}{{{row['core_sloc']}}}")
         lines.append(rf"\newcommand{{\Sloc{name}Interface}}{{{row['interface_sloc']}}}")
-        lines.append(rf"\newcommand{{\Sloc{name}Total}}{{{row['total_with_shared_sloc']}}}")
+        lines.append(rf"\newcommand{{\Sloc{name}Total}}{{{row['total_sloc']}}}")
+        lines.append(rf"\newcommand{{\Sloc{name}Support}}{{{row['support_sloc']}}}")
+        lines.append(rf"\newcommand{{\Tokens{name}Total}}{{{row['total_tokens']}}}")
     for site in PAPER_SITES:
         site_rows = [row for row in fixed if row["site"] == site]
         if not site_rows:
@@ -638,12 +509,13 @@ def main():
     parser.add_argument("--output", default="results/paper_metrics")
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--sites", nargs="+", default=list(PAPER_SITES))
+    parser.add_argument("--skip-sloc", action="store_true")
     args = parser.parse_args()
 
     repo = Path(args.repo_root).resolve()
     output = Path(args.output)
     rows = load_rows(args.input, set(args.sites))
-    sloc = sloc_rows(repo)
+    sloc = [] if args.skip_sloc else sloc_rows(repo)
     fixed = runtime_rows(rows)
     fixed_pairs = pairwise_rows(fixed, "fixed")
     strong = strong_rows(rows)
@@ -656,6 +528,8 @@ def main():
 
     write_csv(output / "sloc.csv", sloc)
     write_csv(output / "fixed_runtime.csv", fixed)
+    write_csv(output / "fixed_runtime_all_threads.csv", runtime_rows(rows, all_threads=True))
+    write_csv(output / "framework_comparison.csv", framework_rows(rows))
     write_csv(output / "fixed_speedups.csv", fixed_pairs)
     write_csv(output / "strong_scaling.csv", strong)
     write_csv(output / "strong_speedups.csv", strong_pairs)
@@ -669,7 +543,7 @@ def main():
     (output / "paper_metrics.tex").write_text(latex_macros(sloc, fixed, fixed_pairs))
 
     for name in (
-        "summary.md", "sloc.csv", "fixed_runtime.csv", "fixed_speedups.csv",
+        "summary.md", "sloc.csv", "fixed_runtime.csv", "fixed_runtime_all_threads.csv", "framework_comparison.csv", "fixed_speedups.csv",
         "strong_scaling.csv", "strong_speedups.csv", "weak_scaling.csv",
         "weak_speedups.csv", "stage_breakdown.csv", "stage_speedups.csv",
         "experiment_inventory.csv", "paper_metrics.tex",

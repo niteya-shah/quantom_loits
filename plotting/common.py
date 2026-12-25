@@ -49,7 +49,7 @@ def csv_paths(inputs):
 
 def load_rows(inputs):
     rows = []
-    integer_fields = ("events", "grid_size", "warmup", "iterations", "seed")
+    integer_fields = ("events", "grid_size", "cdf_points", "warmup", "iterations", "seed", "occurrence")
     float_fields = (
         "wall_ms",
         "cpu_ms",
@@ -61,13 +61,25 @@ def load_rows(inputs):
     )
     for path in csv_paths(inputs):
         with path.open(newline="") as handle:
-            for row in csv.DictReader(handle):
+            reader = csv.DictReader(handle)
+            common = {"site", "experiment", "backend", "implementation", "device", "events",
+                      "threads", "grid_size", "cdf_points", "warmup", "iterations", "seed",
+                      "compilation", "rng_dtype", "region", "occurrence"}
+            if path.name.startswith("training_"):
+                required = common | {"wall_ms", "generated_events"}
+            elif path.name.startswith("regions_"):
+                required = common | {"region_timing", "cpu_ms", "event_id", "parent_event_id"}
+            else:
+                raise ValueError(f"Unexpected benchmark file: {path}")
+            if not required <= set(reader.fieldnames or []):
+                raise ValueError(f"Invalid benchmark schema: {path}")
+            for row in reader:
+                if row["rng_dtype"] != "float64" or row["backend"] not in ("cpp", "openmp", "torch", "sycl", "triton", "jax"):
+                    raise ValueError(f"Invalid benchmark configuration: {path}")
                 row["_path"] = str(path)
                 for key in integer_fields:
                     if row.get(key) not in (None, ""):
                         row[key] = int(row[key])
-                if row.get("occurrence") not in (None, ""):
-                    row["occurrence"] = int(row["occurrence"])
                 for key in float_fields:
                     if row.get(key) not in (None, ""):
                         row[key] = float(row[key])
@@ -120,7 +132,7 @@ def series_key(row, include_threads=True):
     return (
         row.get("site", ""),
         backend,
-        row.get("implementation") or backend or "unknown",
+        row["implementation"],
         row.get("device", ""),
         row.get("threads", "") if include_threads else "",
     )
@@ -143,7 +155,7 @@ def series_label(key, show_threads=True):
         if site:
             label += f"\n{site}"
     elif backend == "sycl":
-        label = f"{"\n".join(implementation.split("-"))}"
+        label = "\n".join(implementation.split("-"))
     else:
         label = implementation
 
@@ -241,10 +253,7 @@ def per_iteration_stage_samples(rows):
     rows = [
         row for row in rows
         if is_regions_file(row)
-        and (
-            row.get("region_timing") == "synchronized_wall"
-            or row.get("device") == "cpu"
-        )
+        and row["region_timing"] == "synchronized_wall"
     ]
     by_id = _event_maps(rows)
     intervals = _training_intervals(rows)

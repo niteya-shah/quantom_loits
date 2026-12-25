@@ -12,12 +12,16 @@ def _cpu_label(backend, implementation):
     if backend == "openmp":
         return "OpenMP"
     if backend == "torch":
-        return "Torch"
+        return "PyTorch (compiled)" if "-eager" not in implementation else "PyTorch (eager)"
     if backend == "sycl":
         if implementation.startswith("acpp-"):
             return "AdaptiveCPP"
         if implementation.startswith("dpcpp-"):
             return "DPC++"
+    if backend == "triton":
+        return "Triton"
+    if backend == "jax":
+        return "JAX (regional JIT)" if "-eager" not in implementation else "JAX (eager)"
     return implementation
 
 def generate(input_root="results/training", output="results/plots/weak.png", site=None):

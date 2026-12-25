@@ -1,7 +1,9 @@
 import torch
 from torch import nn
+from torch._inductor import config as inductor_config
 
 
+inductor_config.fallback_random = True
 torch._dynamo.config.capture_scalar_outputs = True
 torch._dynamo.config.capture_dynamic_output_shape_ops = True
 
@@ -44,7 +46,7 @@ class FlattenObservable(nn.Module):
 
 class RandomSamples(nn.Module):
     def forward(self, mask, reference):
-        return torch.rand(mask.shape, device=reference.device, dtype=torch.float32)
+        return torch.rand(mask.shape, device=reference.device, dtype=torch.float64)
 
 
 class LinearInterpolation(nn.Module):

@@ -45,14 +45,15 @@ def test_philox4x32_10_known_answer():
     # Random123 Philox4x32-10 KAT for counter=(0,0,0,0), key=(0,0).
     words = [0x6627E8D5, 0xE169C58D, 0xBC57AC4C, 0x9B00DBD8]
     expected = torch.tensor(
-        [(word >> 8) * (2.0**-24) for word in words], dtype=torch.float32
+        [(((a >> 5) << 26) | (b >> 6)) * 2.0**-53 for a, b in zip(words[::2], words[1::2])], dtype=torch.float64
     )
 
     for extension in (load_cpp_extension(), load_openmp_extension()):
         state = native_state(extension, outputs, seed=0, sequence=0)
         u_x = state[5].flatten()
-        assert u_x.numel() >= 4
-        assert torch.equal(u_x[:4], expected)
+        assert u_x.numel() >= 2
+        assert u_x.dtype == torch.float64
+        assert torch.equal(u_x[:2], expected)
 
 
 def test_cpp_and_openmp_philox_streams_match_exactly():

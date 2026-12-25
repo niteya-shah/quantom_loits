@@ -1,299 +1,226 @@
 # QuantOm LOITS
 
-This repository contains the active differentiable LOITS implementations used
-for the PyTorch/C++/OpenMP/SYCL performance study. The current codebase focuses
-on end-to-end training, native forward/backward execution, correctness, and
-profiling. Historical conference-artifact implementations and archived results are
-not kept in the active tree. Machine-specific toolchain logic was removed, but
-the controlled source-built LLVM -> AdaptiveCpp installation path is retained.
-The active plotting tools have been rewritten for the current training/profiler
-CSV format.
+Differentiable FP64 LOITS sampling in an evolving GAN training loop. CPU
+backends: PyTorch, C++, OpenMP, AdaptiveCpp, DPC++, Triton CPU and JAX.
+GPU backends: PyTorch, AdaptiveCpp, DPC++, Triton and JAX (where supported).
 
-## Backends
+## 1. Fresh installation
 
-The common Python interface is:
+Run all commands from the repository root. Install on a network-enabled node
+and run benchmarks in an allocated compute job. Python environments are
+isolated in `.envs/<site>/`; compiler sources and builds are in
+`.toolchains/`. These directories, compiler caches in `.cache/`, and `results/` are Git-ignored.
 
-```python
-from loits import LOITS
-
-sampler = LOITS(backend="torch", device="cpu")
-events = sampler(theory_outputs, n_events)
-```
-
-Available backends are:
-
-- `torch`: PyTorch implementation with autograd and `torch.compile` support.
-- `cpp`: serial C++17 CPU implementation with a hand-written reverse VJP.
-- `openmp`: OpenMP CPU implementation with a hand-written reverse VJP.
-- `sycl`: one SYCL implementation compiled for different SYCL toolchains and
-  targets, also with a hand-written reverse VJP.
-
-C++, OpenMP, and SYCL use the same Philox4x32-10 counter-based RNG mapping so
-native random streams can be compared exactly for a fixed seed and sequence.
-
-## Repository layout
-
-```text
-benchmark_training.py       end-to-end GAN benchmark/profiler
-loits.py                    backend selection
-rng/philox.hpp              shared native Philox implementation
-
-pytorch/                    PyTorch LOITS, theory, GAN, profiler
-cpp/                        serial C++ backend
-openmp/                     OpenMP backend
-sycl/                       single-source SYCL backend and build scripts
-tests/                      correctness, autograd, RNG, profiler tests
-plotting/                   current scaling, speedup, and breakdown plots
-```
-
-Generated native extensions live under each backend's `build/` directory.
-Benchmark CSVs and traces are written under `results/`. Both are ignored by
-Git.
-
-## Environment
-
-A minimal Pixi environment is provided for Python build/test dependencies:
+Pin the compiler sources **once**, before building on any site:
 
 ```bash
-pixi install
-pixi shell
+bash scripts/pin-toolchains.sh
 ```
 
-Install the PyTorch distribution appropriate for the machine separately. C++
-and OpenMP also require a system compiler. SYCL requires either AdaptiveCpp or
-an appropriate DPC++/oneAPI/LLVM SYCL toolchain.
+This resolves LLVM 20.1.8, AdaptiveCpp v25.10.0, the Intel LLVM SYCL branch
+and Triton CPU HEAD to exact commits in `toolchains.lock`. Use the same lock
+on all machines. If choosing a specific DPC++ or Triton CPU commit, set
+`DPCPP_REF` or `TRITON_CPU_REF` when generating the lock. The selected
+commits must pass the correctness tests before the campaign. Commit the lock
+with the source.
 
-### SYCL toolchain installation
+The installers default to Torch 2.13.0 and JAX 0.12.2. A fresh installer
+refuses an existing environment. Use `TORCH_VERSION`, `JAX_VERSION`,
+`TORCH_INDEX_URL`, `TORCH_WHEEL`, `TRITON_WHEEL`, `JAX_SPEC` and
+`JAX_INDEX_URL` to select supported, exact platform builds where needed.
+Each environment records its package manifests. To reproduce an installation,
+supply its `CONDA_LOCK` and `PIP_LOCK` to the main installer in a new
+checkout.
 
-The repository keeps source-build helpers for both SYCL implementations. They
-follow the current upstream build procedures rather than restoring the old
-machine-specific installer.
-
-AdaptiveCpp uses a controlled official LLVM release because that was required
-for the original cluster setup. AdaptiveCpp currently documents support for
-official LLVM releases 15--21; its generic CUDA path needs NVPTX and its AMD
-path needs AMDGPU code generation. Build only the targets required by the
-installation:
+### CPU: Instinct or Pinwheel
 
 ```bash
-make install-llvm \
-    LLVM_PREFIX=/shared/toolchains/llvm-21.1.0 \
-    LLVM_TARGETS=cpu,cuda \
-    LLVM_VERSION=21.1.0
+export SITE=instinct
+module load gcc/13.2 cmake/3.31.1 boost/1.75 hwloc/2.4.0
 
-make install-acpp \
-    LLVM_PREFIX=/shared/toolchains/llvm-21.1.0 \
-    ACPP_PREFIX=/shared/toolchains/adaptivecpp \
-    ACPP_REF=<tag-or-commit>
+bash scripts/install-env.sh "$SITE" torch
+bash scripts/install-env.sh "$SITE" jax
+bash triton_backend/install-cpu.sh "$SITE"
+
+micromamba activate "$PWD/.envs/$SITE/torch"
+bash sycl/setup-cluster-sycl.sh "$SITE" fetch all
+bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
-The LLVM helper uses the current AdaptiveCpp source-LLVM configuration: Clang,
-LLD and OpenMP projects, `compiler-rt`, a shared `libLLVM`, assertions/tests
-disabled, and libomptarget disabled. It deliberately does not build the old
-libc++/libc++abi/libunwind/offload stack. AdaptiveCpp is configured with the
-full compiler feature profile plus the documented `LLVM_DIR` and
-`CLANG_EXECUTABLE_PATH` settings. CUDA/ROCm paths remain explicit environment
-inputs when those stacks are not in standard locations.
+Use `SITE=pinwheel` if that is the CPU system. Triton CPU is installed in a
+separate environment and uses the pinned fork with its own compiler cache.
 
-DPC++ is independent of that AdaptiveCpp LLVM prefix. Current Intel DPC++
-documentation builds the compiler from the `intel/llvm` `sycl` branch with
-`buildbot/configure.py` followed by `buildbot/compile.py`; Native CPU, CUDA and
-HIP are enabled with `--native_cpu`, `--cuda` and `--hip`. The build directory
-itself is the toolchain used at runtime:
+### NVIDIA H200: Mercury or Phoenix
 
 ```bash
-make install-dpcpp \
-    DPCPP_PREFIX=/shared/toolchains/dpcpp-xpu-cuda \
-    DPCPP_TARGETS=xpu,cuda \
-    DPCPP_REF=<commit-or-tag>
+export SITE=mercury
+module load gcc/13.2 cmake/3.31.1 boost/1.75 hwloc/2.4.0 cuda/12.9
+
+bash scripts/install-env.sh "$SITE" torch
+bash scripts/install-env.sh "$SITE" jax
+
+micromamba activate "$PWD/.envs/$SITE/torch"
+bash sycl/setup-cluster-sycl.sh "$SITE" fetch all
+bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
-For a non-standard CUDA location set `CUDA_PATH`; for a non-standard ROCm
-location set `ROCM_PATH`. The DPC++ helper passes the current documented
-`CUDAToolkit_ROOT` and `UR_HIP_ROCM_DIR` configuration. XPU execution still
-requires a Level Zero implementation on the target node. See `sycl/README.md`
-for the complete interfaces.
+Choose Mercury or Phoenix. Both use `sm_90`.
 
-## Build
-
-Serial C++ and OpenMP:
+### AMD MI300A: Odyssey
 
 ```bash
-make build-cpp
-make build-openmp
+export SITE=odyssey
+module load gcc/13.2 cmake/3.31.1 boost/1.75 hwloc/2.4.0 rocm/7.2.4
+
+bash scripts/install-env.sh "$SITE" torch
+bash scripts/install-env.sh "$SITE" jax
+
+micromamba activate "$PWD/.envs/$SITE/torch"
+bash sycl/setup-cluster-sycl.sh "$SITE" fetch all
+bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
-The SYCL backend has one `sycl/loits_core.cpp`. Multiple compiled variants can
-coexist under `sycl/build/<variant>/` on a shared filesystem; every variant
-compiles that same source. SYCL builds are fully explicit: provide a variant
-name, target, and an architecture for CUDA/HIP.
+Odyssey uses `gfx942` and PyTorch's `cuda` device API. The wheel index
+must supply a version compatible with the loaded ROCm stack.
 
-AdaptiveCpp examples:
+### Intel PVC: Aurora
 
 ```bash
-./sycl/build-acpp.sh acpp-a100 cuda sm_80
-./sycl/build-acpp.sh acpp-mi250 hip gfx90a
-./sycl/build-acpp.sh acpp-cpu cpu
+export SITE=aurora
+module load frameworks
+export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+export ZE_AFFINITY_MASK=0
+
+bash scripts/capture-env.sh results/environment/aurora
+bash scripts/install-env.sh aurora jax
+bash sycl/setup-cluster-sycl.sh aurora build dpcpp
 ```
 
-DPC++ examples:
+Keep the site's pinned frameworks module for PyTorch and DPC++. Use the
+allocation's actual single-tile mask. AdaptiveCpp is unavailable on Aurora;
+JAX's oneAPI plugin must pass device validation before being included.
+
+## 2. Correctness
+
+CPU in the main Torch environment:
 
 ```bash
-./sycl/build-dpcpp.sh dpcpp-xpu xpu
-./sycl/build-dpcpp.sh dpcpp-a100 cuda sm_80
+make build-cpp build-openmp
+make test-pytorch test-cpp test-openmp test-rng
+QUANTOM_SYCL_VARIANT="acpp-$SITE-cpu" make test-sycl
+QUANTOM_SYCL_VARIANT="dpcpp-$SITE-cpu" make test-sycl
+micromamba run -p "$PWD/.envs/$SITE/jax" python -m pytest -q tests/test_jax_loits.py
+micromamba run -p "$PWD/.envs/$SITE/triton-cpu" bash -c 'export TRITON_HOME="$CONDA_PREFIX/.triton" TRITON_CACHE_DIR="$CONDA_PREFIX/.triton/cache" TRITON_DEFAULT_BACKEND=cpu; make test-triton-cpu'
 ```
 
-Equivalent top-level Make targets are:
+GPU in the site's Torch environment:
 
 ```bash
-make build-sycl-acpp SYCL_VARIANT=acpp-a100 SYCL_TARGET=cuda SYCL_ARCH=sm_80
-make build-sycl-dpcpp SYCL_VARIANT=dpcpp-xpu SYCL_TARGET=xpu
+export TARGET=h200  # mi300a on Odyssey; pvc on Aurora
+QUANTOM_SYCL_VARIANT="dpcpp-$SITE-$TARGET" make test-sycl
+QUANTOM_SYCL_VARIANT="acpp-$SITE-$TARGET" make test-sycl  # except Aurora
+make test-triton
+micromamba run -p "$PWD/.envs/$SITE/jax" python -c 'import jax; print(jax.devices())'
 ```
 
-There are deliberately no default SYCL target, architecture, or runtime build.
-See `sycl/README.md` for compiler overrides and cluster usage.
+Native and Triton RNGs use 53-bit Philox FP64 uniforms. PyTorch and JAX
+use their native FP64 uniform generators. Correctness tests compare outputs
+and VJPs using identical samples where applicable.
 
-## Backend availability
+## 3. Benchmarks
 
-SYCL is optional. `make build` and `make build-all` build only the portable
-PyTorch/C++/OpenMP side. A SYCL runtime variant must always be selected
-explicitly, even if exactly one build exists:
+CPU smoke test and full run:
 
 ```bash
-export QUANTOM_SYCL_VARIANT=acpp-a100
-python benchmark_training.py --device cuda --list-backends
+SITE=instinct NTHREADS=8 FIXED_THREADS=8 FIXED_EVENTS=10000 EXPERIMENTS=fixed WARMUP=1 ITERS=2 REGIONS=0 DIAGNOSTICS=0 PLOT=0 OUTPUT_ROOT=results/smoke bash run_cpu_experiments.sh
+
+SITE=instinct NTHREADS=128 FIXED_THREADS="64 128" bash run_cpu_experiments.sh
 ```
 
-Without `QUANTOM_SYCL_VARIANT`, `sycl` is reported as unavailable and the
-message lists any complete variants found under `sycl/build/`. There is no
-automatic hardware or single-build fallback.
-
-`make test` remains valid on machines with no selected SYCL variant: the SYCL
-execution tests skip. `make test-sycl` requires `QUANTOM_SYCL_VARIANT`. An
-explicitly requested unavailable benchmark reports a short error before trainer
-construction; automation can use `--skip-unavailable` to turn that case into a
-successful skip instead.
-
-## Correctness tests
-
-Run the complete suite:
+GPU smoke test and full run (repeat on each GPU system after activating the
+correct environment):
 
 ```bash
-python -m pytest -q tests
+SITE=mercury FIXED_EVENTS=10000 WARMUP=1 ITERS=2 REGIONS=0 DIAGNOSTICS=0 PLOT=0 OUTPUT_ROOT=results/smoke bash run_gpu_experiments.sh
+
+SITE=mercury bash run_gpu_experiments.sh
+SITE=odyssey bash run_gpu_experiments.sh
+SITE=aurora bash run_gpu_experiments.sh
 ```
 
-or individual backends:
+If JAX cannot use the allocated PVC tile:
 
 ```bash
-make test-pytorch
-make test-cpp
-make test-openmp
-make test-sycl
-make test-rng
+SITE=aurora BACKENDS="torch dpcpp triton" bash run_gpu_experiments.sh
 ```
 
-The native-backend correctness tests compare forward results and the
-hand-written reverse VJP against the PyTorch reference while holding the
-stochastic samples fixed. RNG tests additionally compare native Philox streams
-exactly. SYCL tests skip when a SYCL core has not been built.
+Select individual backends with `BACKENDS`, event counts with
+`FIXED_EVENTS`, and CPU experiments with `EXPERIMENTS`.
+All runs evolve the generator. Fixed-resource experiments compare PyTorch
+eager/compiled and JAX eager/regional-JIT, alongside native backends.
+CPU serial C++ uses one thread for both LOITS and the surrounding GAN.
+Fixed-resource CPU runs include physical cores and the full SMT allocation;
+scaling fills physical cores before SMT siblings.
 
-To print the actual forward and backward error metrics for a native backend:
+The default grid is 100, CDF resolution 10, event counts 10^4–10^7, warmups
+5 and measured iterations 20. Timing, profile and diagnostic runs are
+separate; profiles synchronize at semantic region boundaries and therefore
+do not represent the unprofiled compiled iteration.
+
+### Workload characterization and generated code
 
 ```bash
-python compare_backend_torch.py --backend cpp --events 100000
-OMP_NUM_THREADS=32 python compare_backend_torch.py --backend openmp --events 100000
-QUANTOM_SYCL_VARIANT=acpp-a100 \
-python compare_backend_torch.py --backend sycl --device cuda --events 100000
+for events in 10000 100000 1000000 10000000; do
+    python characterize_loits.py --site "$SITE" --device cpu --events "$events"
+done
 ```
 
-The comparison holds the random samples and upstream gradient fixed between
-PyTorch and the selected native backend. SYCL requires both an explicit
-`QUANTOM_SYCL_VARIANT` and an explicit `--device`.
-
-### Triton CPU
-
-Install the experimental CPU backend in a separate micromamba environment.
-Use the exact Triton CPU commit used for the experiments:
+On GPUs select `cuda` (including ROCm) or `xpu`.
 
 ```bash
-bash triton_backend/install-cpu.sh <commit>
-micromamba activate quantom_triton_cpu
-export TRITON_HOME="$CONDA_PREFIX/.triton"
-export TRITON_CACHE_DIR="$TRITON_HOME/cache"
-export TRITON_DEFAULT_BACKEND=cpu
-export PYTHONNOUSERSITE=1
-make test-triton-cpu
+TORCH_LOGS=output_code,graph_breaks,recompiles python benchmark_training.py --backend torch --site "$SITE" --device cuda --events 100000 --warmup 2 --iterations 2 --output results/inductor_inspection 2> inductor.log
 ```
 
-The installer records the selected source commit and resolved dependencies.
-The CPU tests reuse the existing Philox, forward, reverse-VJP and public
-autograd correctness tests. The regular GPU Triton installation is unchanged.
+PyTorch retains ATen FP64 RNG under Inductor. JAX explicit regional JIT leaves
+data-dependent allocation and boolean compaction outside the jitted region.
+JAX eager still compiles primitives internally.
 
-## Training benchmark
-
-Examples:
+## 4. Analysis
 
 ```bash
-python benchmark_training.py --backend torch --device cpu --events 100000
-python benchmark_training.py --backend cpp --device cpu --events 100000
-python benchmark_training.py --backend openmp --device cpu --events 100000
-QUANTOM_SYCL_VARIANT=acpp-a100 \
-python benchmark_training.py --backend sycl --device cuda --events 100000
+bash scripts/install-env.sh cpu metrics
+micromamba activate "$PWD/.envs/metrics"
+
+python paper_metrics.py --sites instinct mercury odyssey aurora
+python -m plotting.plot_all
+python roofline.py --h200 sxm
 ```
 
-The Makefile exposes the same benchmark with configurable variables:
+Choose the measured CPU/H200 site and use `--h200 nvl` if the device is NVL.
 
-```bash
-make benchmark BACKEND=openmp DEVICE=cpu EVENTS=1000000 ITERATIONS=10
-```
+| Directory | Contents |
+|---|---|
+| `results/training/` | Runtime CSVs, profiles, compilation logs and JSON provenance |
+| `results/workload/` | Allocation, imbalance and compaction characteristics |
+| `results/plots/` | Fixed-resource and scaling figures |
+| `results/paper_metrics/` | Runtime tables, compilation statistics, SLOC, tokens, theoretical roofline, LaTeX macros |
 
-For the detailed semantic region trace:
+Compilation diagnostics count Dynamo guard-triggered recompilation events
+and JAX XLA compilation events separately. Repeated named JAX region
+compilation is a proxy for repeat specialization, not an identical metric
+to Dynamo guard failures. Raw logs distinguish warmup and measurement.
 
-```bash
-make profile BACKEND=openmp DEVICE=cpu EVENTS=1000000 ITERATIONS=10
-```
+SLOC uses Black 25.11.0 and clang-format 20.1.8 on temporary copies, with
+88-column formatting. Tokens use original sources, Python 3.12 tokenize
+and libclang 18.1.1, excluding whitespace and comments. Core, interface
+and support are disjoint; the total includes shared RNG once per
+implementation. GAN, theory, testing and installation are excluded from
+the LOITS source comparison.
 
-The native backends expose the same hierarchical `loits::*` profiler names so
-forward/backward stages can be compared directly.
-
-## Plotting
-
-Current plotting tools live under `plotting/` and consume the CSVs emitted by
-`benchmark_training.py`. They discover only the series that are present, so a
-CPU-only machine does not need placeholder SYCL/CUDA/XPU results.
-
-Generate the standard available plots with:
-
-```bash
-make plots
-```
-
-or individually:
-
-```bash
-python -m plotting.plot_training results/training
-python -m plotting.plot_loits results/training --scope autograd-forward
-python -m plotting.plot_loits results/training --scope autograd-backward
-python -m plotting.plot_speedup results/training --reference cpp
-python -m plotting.plot_breakdown results/training --events 1000000
-```
-
-Scaling plots use medians and interquartile ranges. New CSVs also record an
-`implementation` field. For SYCL this is the explicit `QUANTOM_SYCL_VARIANT`
-name, such as `acpp-a100` or `dpcpp-xpu`; this prevents measurements from
-different SYCL builds from overwriting or being merged while still retaining
-`backend=sycl`.
-
-## SYCL interop model
-
-PyTorch owns the input, output, and saved-autograd tensors. The SYCL binding
-passes their raw device pointers to the single SYCL implementation. The current
-interop path intentionally synchronizes PyTorch before entering SYCL and waits
-for the SYCL queue before returning to PyTorch. This prioritizes correctness
-and zero-copy tensor storage over asynchronous stream overlap and avoids the
-host/NumPy staging used by the retired implementation.
-
-The selected SYCL device must correspond to the PyTorch tensor device. Each
-explicit SYCL build stores its build provenance in `sycl/build/<variant>/variant.py`.
-See `sycl/README.md` for runtime selector, shared-filesystem, and toolchain build
-details.
+The theoretical roofline uses advertised vector FP64 throughput and memory
+bandwidth; PVC is modeled as one half of the full package. The interpolation
+model counts 7 FP64 operations per observable and 18 useful bytes with
+cached cell data. The VJP model counts approximately 15 FP64 operations
+and 26 useful bytes. Separate no-cell-reuse estimates include endpoint
+loads. These omit padded slots, launch cost, integer search and reduction
+overhead; they are not empirical bandwidth or achieved throughput.

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -e
 
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -6,10 +7,10 @@ ROOT="$(cd "$HERE/.." && pwd)"
 BUILD_ROOT="$HERE/build"
 
 usage() {
-  echo "usage: $0 <variant> <generic|cpu|omp|cuda|hip> [architecture]" >&2
+  echo "usage: $0 <variant> <cpu|cuda|hip> [architecture]" >&2
   echo "examples:" >&2
-  echo "  $0 acpp-a100 cuda sm_80" >&2
-  echo "  $0 acpp-mi250 hip gfx90a" >&2
+  echo "  $0 acpp-mercury-h200 cuda sm_90" >&2
+  echo "  $0 acpp-odyssey-mi300a hip gfx942" >&2
   echo "  $0 acpp-cpu cpu" >&2
 }
 
@@ -39,31 +40,19 @@ fi
 BACKEND_FLAGS=()
 
 case "$MODE" in
-  generic)
-    [[ -z "$ARCH" ]] || { echo "generic target does not take an architecture" >&2; exit 2; }
-    TARGETS="generic"
-    [[ -z "${CUDA_PATH:-}" ]] || BACKEND_FLAGS+=("--acpp-cuda-path=$CUDA_PATH")
-    [[ -z "${ROCM_PATH:-}" ]] || BACKEND_FLAGS+=("--acpp-rocm-path=$ROCM_PATH")
-    TORCH_DEVICE="auto"
-    ;;
   cpu)
     [[ -z "$ARCH" ]] || { echo "cpu target does not take an architecture" >&2; exit 2; }
     TARGETS="omp.accelerated"
     TORCH_DEVICE="cpu"
     ;;
-  omp)
-    [[ -z "$ARCH" ]] || { echo "omp target does not take an architecture" >&2; exit 2; }
-    TARGETS="omp"
-    TORCH_DEVICE="cpu"
-    ;;
   cuda)
-    [[ -n "$ARCH" ]] || { echo "CUDA architecture is required, e.g. sm_80" >&2; usage; exit 2; }
+    [[ -n "$ARCH" ]] || { echo "CUDA architecture is required, e.g. sm_90" >&2; usage; exit 2; }
     TARGETS="cuda:$ARCH"
     [[ -z "${CUDA_PATH:-}" ]] || BACKEND_FLAGS+=("--acpp-cuda-path=$CUDA_PATH")
     TORCH_DEVICE="cuda"
     ;;
   hip)
-    [[ -n "$ARCH" ]] || { echo "HIP architecture is required, e.g. gfx90a" >&2; usage; exit 2; }
+    [[ -n "$ARCH" ]] || { echo "HIP architecture is required, e.g. gfx942" >&2; usage; exit 2; }
     TARGETS="hip:$ARCH"
     [[ -z "${ROCM_PATH:-}" ]] || BACKEND_FLAGS+=("--acpp-rocm-path=$ROCM_PATH")
     TORCH_DEVICE="cuda"
@@ -77,7 +66,7 @@ esac
 # Final launch geometry. These are fixed benchmark design choices, not tuning
 # knobs. AdaptiveCpp CPU uses the best measured CPU configuration; all GPU
 # targets use the fixed GPU configuration selected during tuning.
-if [[ "$MODE" == "cpu" || "$MODE" == "omp" ]]; then
+if [[ "$MODE" == "cpu" ]]; then
   VJP_TEAM_SIZE=1
   VJP_ITEMS_PER_LANE=8
   COMPACT_TEAM_SIZE=16
@@ -135,9 +124,10 @@ fi
 rm -f "$BUILD"/quantom_loits_sycl_binding*.so "$BUILD"/bindings.o "$BUILD"/build.ninja "$BUILD"/lock
 (cd "$ROOT" && QUANTOM_SYCL_VARIANT="$VARIANT" python -m sycl.build)
 
-python - "$BUILD/variant.py" "acpp" "$MODE" "$TORCH_DEVICE" "$ARCH" \
+QUANTOM_SYCL_COMPILER_VERSION="$("$CXX" --version 2>&1)" python - "$BUILD/variant.py" "acpp" "$MODE" "$TORCH_DEVICE" "$ARCH" \
   "$VJP_TEAM_SIZE" "$VJP_ITEMS_PER_LANE" "$COMPACT_TEAM_SIZE" "$COMPACT_ITEMS_PER_LANE" <<'PY'
 from pathlib import Path
+import os
 import sys
 
 (
@@ -152,6 +142,10 @@ import sys
     compact_items_per_lane,
 ) = sys.argv[1:]
 metadata = {
+    "rng_dtype": "float64",
+    "toolchain_commit": os.environ.get("QUANTOM_TOOLCHAIN_REV", ""),
+    "llvm_commit": os.environ.get("QUANTOM_LLVM_REV", ""),
+    "compiler_version": os.environ.get("QUANTOM_SYCL_COMPILER_VERSION", ""),
     "toolchain": toolchain,
     "target": target,
     "torch_device": torch_device,

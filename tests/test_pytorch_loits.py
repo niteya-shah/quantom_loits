@@ -83,3 +83,15 @@ def test_regions_compile_fullgraph():
     for name, args in cases.items():
         compiled = torch.compile(getattr(core, name), backend="eager", fullgraph=True)
         compiled(*args)
+
+
+def test_random_samples_use_double_precision():
+    from pytorch.loits import RandomSamples
+
+    mask = torch.ones((32, 32), dtype=torch.bool)
+    reference = torch.zeros(1, dtype=torch.float64)
+    for function in (RandomSamples(), torch.compile(RandomSamples(), fullgraph=True)):
+        samples = function(mask, reference)
+        assert samples.dtype == torch.float64
+        assert ((samples >= 0) & (samples < 1)).all()
+        assert ((samples * 2**24).frac() != 0).any()

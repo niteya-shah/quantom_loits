@@ -15,8 +15,8 @@ Run correctness tests:
 
 Run the training benchmark:
 
-    OMP_NUM_THREADS=32 python benchmark_training.py --backend openmp --device cpu --events 100000
+    OMP_NUM_THREADS=32 python benchmark_training.py --backend openmp --device cpu --site instinct --events 100000
 
 Run the deep profiler:
 
-    OMP_NUM_THREADS=32 python benchmark_training.py --backend openmp --device cpu --events 100000 --regions --trace
+    OMP_NUM_THREADS=32 python benchmark_training.py --backend openmp --device cpu --site instinct --events 100000 --regions --trace

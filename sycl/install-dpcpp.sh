@@ -26,7 +26,7 @@ Examples:
 Environment overrides:
   DPCPP_REF             git ref if the third positional argument is omitted
   DPCPP_WORKDIR         build/work root
-  DPCPP_SOURCE_DIR      intel/llvm checkout prepared by fetch-dpcpp.sh (required)
+  DPCPP_SOURCE_DIR      intel/llvm checkout prepared by setup-cluster-sycl.sh (required)
   DPCPP_JOBS            parallel build jobs (default: all available cores)
   DPCPP_BUILD_TYPE      Debug or Release (default: Release)
   DPCPP_HOST_CC         host C compiler (default: gcc from PATH)
@@ -98,30 +98,17 @@ fi
 
 [[ -n "$SOURCE" ]] || {
   echo "DPCPP_SOURCE_DIR is required for the build step." >&2
-  echo "Download once with ./sycl/fetch-dpcpp.sh <source-dir> <git-ref>" >&2
+  echo "Run the site fetch step first." >&2
   exit 2
 }
 [[ -f "$SOURCE/buildbot/configure.py" && -f "$SOURCE/buildbot/compile.py" ]] || {
   echo "DPCPP_SOURCE_DIR is not an intel/llvm source tree: $SOURCE" >&2
-  echo "Run ./sycl/fetch-dpcpp.sh before building." >&2
+  echo "Run ./sycl/setup-cluster-sycl.sh before building." >&2
   exit 2
 }
-if [[ -n "$REF" && -f "$SOURCE/.quantom-requested-ref" ]]; then
-  CACHED_REF="$(cat "$SOURCE/.quantom-requested-ref")"
-  if [[ "$CACHED_REF" != "$REF" ]]; then
-    echo "DPC++ source cache contains ref '$CACHED_REF', requested '$REF'." >&2
-    echo "Run ./sycl/fetch-dpcpp.sh '$SOURCE' '$REF' before building." >&2
-    exit 2
-  fi
-fi
-
-COMMIT="unknown"
-DESCRIBE=""
-if [[ -d "$SOURCE/.git" ]] && command -v git >/dev/null 2>&1; then
-  COMMIT="$(git -C "$SOURCE" rev-parse HEAD)"
-  DESCRIBE="$(git -C "$SOURCE" describe --always --dirty --tags 2>/dev/null || true)"
-fi
-
+COMMIT="$(git -C "$SOURCE" rev-parse HEAD)" || exit 2
+[[ "$REF" =~ ^[[:xdigit:]]{40}$ && "$COMMIT" == "$REF" ]] || { echo "Expected pinned source $REF, found $COMMIT" >&2; exit 2; }
+DESCRIBE="$(git -C "$SOURCE" describe --always --tags 2>/dev/null || true)"
 echo "DPC++ source commit: $COMMIT${DESCRIBE:+ ($DESCRIBE)}"
 
 mkdir -p "$BUILD"

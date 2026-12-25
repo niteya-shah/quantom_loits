@@ -77,18 +77,8 @@ def configured_target():
     return _read_metadata()["target"]
 
 
-def configured_torch_device_mode():
-    return _read_metadata()["torch_device"]
-
-
 def configured_torch_device():
-    value = configured_torch_device_mode()
-    if value == "auto":
-        raise RuntimeError(
-            "the selected generic SYCL build has no fixed Torch device; "
-            "set QUANTOM_SYCL_TEST_DEVICE explicitly for tests"
-        )
-    return value
+    return _read_metadata()["torch_device"]
 
 
 def _selection_error():
@@ -111,8 +101,8 @@ def availability(device="cpu"):
         suffix = f" Built variants: {', '.join(variants)}." if variants else ""
         return False, f"selected SYCL variant {variant!r} is not built.{suffix}"
 
-    configured = configured_torch_device_mode()
-    if configured != "auto" and configured != device.type:
+    configured = configured_torch_device()
+    if configured != device.type:
         return False, (
             f"selected SYCL variant {variant!r} expects torch device "
             f"{configured!r}, requested {device.type!r}"
