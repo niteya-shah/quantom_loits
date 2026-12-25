@@ -30,8 +30,8 @@ and native development dependencies (including libnuma) in each Torch environmen
 and ROCm 7.2.4 development packages are installed only on the corresponding
 GPU sites. The CUDA environment installs the pinned compiler, runtime and
 development components rather than the full toolkit metapackage (which pulls
-in OpenCL). Aurora uses conda-forge DPC++ 2026.1.1 (override
-`DPCPP_VERSION` if necessary). For existing environments, run
+in OpenCL). Aurora instead uses the site frameworks module and system DPC++.
+For existing Oregon environments, run
 `bash scripts/install-env.sh "$SITE" torch --update` to install the same
 declared dependencies and refresh the recorded locks. Use `TORCH_VERSION`, `JAX_VERSION`,
 `TORCH_INDEX_URL`, `TORCH_WHEEL`, `TRITON_WHEEL`, `JAX_SPEC` and
@@ -124,17 +124,15 @@ export SITE=aurora
 export ZE_FLAT_DEVICE_HIERARCHY=FLAT
 export ZE_AFFINITY_MASK=0
 
-bash scripts/install-env.sh "$SITE" torch
-bash scripts/install-env.sh "$SITE" jax
-
-micromamba activate "$PWD/.envs/$SITE/torch"
+module load frameworks
+icpx --version
 bash scripts/capture-env.sh results/environment/aurora
 bash sycl/setup-cluster-sycl.sh aurora build dpcpp
 ```
 
-The installer selects conda-forge DPC++ and the XPU PyTorch wheel. Use the
-allocation's actual single-tile mask. AdaptiveCpp is unavailable on Aurora;
-JAX's oneAPI plugin must pass device validation before being included.
+The site compiler builds only the LOITS extension. PyTorch, Triton and JAX
+use the frameworks environment. Use the allocation's actual single-tile mask.
+AdaptiveCpp is unavailable; JAX requires a frameworks release with working XPU support.
 
 ## 2. Correctness
 
@@ -203,9 +201,36 @@ Fixed-resource CPU runs include physical cores and the full SMT allocation;
 scaling fills physical cores before SMT siblings.
 
 The default grid is 100, CDF resolution 10, event counts 10^4–10^7, warmups
-5 and measured iterations 20. Timing, profile and diagnostic runs are
-separate; profiles synchronize at semantic region boundaries and therefore
-do not represent the unprofiled compiled iteration.
+5 and measured iterations 20. Each timing, profiling and diagnostic phase
+runs in a fresh process; no framework retains device allocations between
+phases or configurations. GPU JAX runs request the default allocator with
+99% preallocation (`XLA_CLIENT_MEM_FRACTION=0.99`,
+`XLA_PYTHON_CLIENT_PREALLOCATE=true`). Profiles synchronize at semantic
+region boundaries and therefore do not represent the unprofiled compiled
+iteration. Explicit OOM failures are recorded in `oom_*.json`; other
+configurations continue and `paper_metrics.py` reports OOMs in `oom.csv`.
+A failed timing phase skips profiling and diagnostics for that case.
+Unexpected errors are reported separately; the GPU campaign continues with
+other configurations and exits nonzero if any fail.
+
+The GPU launcher runs timing, region profiling, compilation diagnostics,
+workload characterization at all requested event counts, and Inductor
+generated-code inspection. It resumes automatically, checking CSV iteration
+counts, metadata, framework versions, runtime settings and phase completion.
+Changing the JAX allocator setting invalidates earlier JAX results only.
+For the remaining work without executing GPU kernels:
+
+```bash
+STATUS_ONLY=1 bash run_gpu_experiments.sh
+bash run_gpu_experiments.sh
+RETRY_OOM=1 bash run_gpu_experiments.sh
+```
+
+`COMPLETE` is reusable, `PENDING` needs execution, `OOM` is a recorded
+allocation failure, and `BLOCKED` is a phase whose timing failed with OOM.
+Use `RESUME=0` after changing scientific code or to replace existing results.
+Set `CHARACTERIZE=0` or `INDUCTOR=0` to omit those analyses. Their defaults
+follow `REGIONS` and `DIAGNOSTICS`, respectively.
 
 ### Workload characterization and generated code
 
@@ -215,11 +240,9 @@ for events in 10000 100000 1000000 10000000; do
 done
 ```
 
-On GPUs select `cuda` (including ROCm) or `xpu`.
-
-```bash
-TORCH_LOGS=output_code,graph_breaks,recompiles python benchmark_training.py --backend torch --site "$SITE" --device cuda --events 100000 --warmup 2 --iterations 2 --output results/inductor_inspection 2> inductor.log
-```
+On GPUs these analyses run automatically. Workload files are under
+`results/workload/$SITE/`; the generated code is in
+`results/inductor_inspection/$SITE/fixed/inductor_*.log`.
 
 PyTorch retains ATen FP64 RNG under Inductor. JAX explicit regional JIT leaves
 data-dependent allocation and boolean compaction outside the jitted region.

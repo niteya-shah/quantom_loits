@@ -25,10 +25,11 @@ AdaptiveCpp 26.10.0, pinned in `sycl/rocm-toolchains.lock`, to read the ROCm
 7.2.4 device libraries. Installations are reused only when compatible with
 the host glibc and pinned compiler configuration. DPC++ is unchanged.
 
-Use the DPC++ compiler in Aurora's Torch conda environment:
+On Aurora, load the site frameworks environment and build LOITS using the system DPC++ compiler:
 
 ```bash
-micromamba activate "$PWD/.envs/aurora/torch"
+module load frameworks
+icpx --version
 bash sycl/setup-cluster-sycl.sh aurora build dpcpp
 ```
 

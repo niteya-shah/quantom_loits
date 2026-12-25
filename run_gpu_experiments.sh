@@ -28,7 +28,12 @@ else
     BACKENDS="${BACKENDS:-torch acpp dpcpp triton jax}"
 fi
 TORCH_ENV="$ROOT/.envs/$SITE/torch"
-if [[ -z "${CONDA_PREFIX:-}" || ! "$CONDA_PREFIX" -ef "$TORCH_ENV" ]]; then
+if [[ "$SITE" == aurora ]]; then
+    case ":${LOADEDMODULES:-}:" in
+        *:frameworks:*|*:frameworks/*:*) ;;
+        *) echo "Load Aurora's frameworks module: module load frameworks" >&2; exit 2 ;;
+    esac
+elif [[ -z "${CONDA_PREFIX:-}" || ! "$CONDA_PREFIX" -ef "$TORCH_ENV" ]]; then
     echo "Activate the site Torch environment: micromamba activate $TORCH_ENV" >&2
     exit 2
 fi
@@ -41,7 +46,10 @@ export TRITON_HOME="$ROOT/.cache/$SITE/triton"
 export TRITON_CACHE_DIR="$TRITON_HOME/cache"
 DIAGNOSTICS="${DIAGNOSTICS:-1}"
 PLOT="${PLOT:-1}"
-export XLA_PYTHON_CLIENT_PREALLOCATE=false
+unset XLA_PYTHON_CLIENT_MEM_FRACTION
+export XLA_PYTHON_CLIENT_ALLOCATOR=default
+export XLA_PYTHON_CLIENT_PREALLOCATE=true
+export XLA_CLIENT_MEM_FRACTION=0.99
 
 enabled() { [[ " $BACKENDS " == *" $1 "* ]]; }
 
@@ -60,9 +68,23 @@ WARMUP="${WARMUP:-5}"
 ITERS="${ITERS:-20}"
 SEED="${SEED:-0}"
 REGIONS="${REGIONS:-1}"
+CHARACTERIZE="${CHARACTERIZE:-$REGIONS}"
+INDUCTOR="${INDUCTOR:-$DIAGNOSTICS}"
+STATUS_ONLY="${STATUS_ONLY:-0}"
+resume_flags=()
+if [[ "${RESUME:-1}" == 1 ]]; then resume_flags+=(--resume); fi
+if [[ "${RETRY_OOM:-0}" == 1 ]]; then resume_flags+=(--retry-oom); fi
+if [[ "$STATUS_ONLY" == 1 ]]; then resume_flags+=(--status-only); fi
 read -r -a FIXED_EVENTS <<< "${FIXED_EVENTS:-10000 100000 1000000 10000000}"
 
 OUTPUT_ROOT="${OUTPUT_ROOT:-results/training}"
+if [[ "$OUTPUT_ROOT" == results/training ]]; then
+    WORKLOAD_ROOT="${WORKLOAD_ROOT:-results/workload}"
+    INDUCTOR_ROOT="${INDUCTOR_ROOT:-results/inductor_inspection}"
+else
+    WORKLOAD_ROOT="${WORKLOAD_ROOT:-$OUTPUT_ROOT/workload}"
+    INDUCTOR_ROOT="${INDUCTOR_ROOT:-$OUTPUT_ROOT/inductor_inspection}"
+fi
 SITE_PLOTS="${SITE_PLOTS:-results/plots/${SITE}}"
 GPU_PLOTS="${GPU_PLOTS:-results/plots/gpu}"
 
@@ -72,7 +94,7 @@ verify_sycl_variant() {
     if [[ ! -f "sycl/build/$variant/variant.py" || ! -f "sycl/build/$variant/libquantom_loits_sycl.so" ]]; then
         echo "ERROR: SYCL variant '$variant' is not built." >&2
         echo "Build the required GPU SYCL backend before running this script." >&2
-        exit 2
+        return 2
     fi
 
     if ! python - "$variant" <<'PY'
@@ -100,15 +122,11 @@ if actual != expected:
 PY
     then
         echo "ERROR: rebuild '$variant' with the finalized SYCL build scripts." >&2
-        exit 2
+        return 2
     fi
 }
 
-for variant in "${SYCL_VARIANTS[@]}"; do
-    verify_sycl_variant "$variant"
-done
-
-if enabled torch || enabled triton || enabled acpp || enabled dpcpp; then
+if [[ "$STATUS_ONLY" != 1 ]] && { enabled torch || enabled triton || enabled acpp || enabled dpcpp; }; then
     python - "$SITE" "$DEVICE" <<'PYTHON'
 import sys
 import torch
@@ -128,10 +146,10 @@ print("Device:", name)
 PYTHON
 fi
 
-mkdir -p "$OUTPUT_ROOT" "$SITE_PLOTS" "$GPU_PLOTS"
+if [[ "$STATUS_ONLY" != 1 ]]; then mkdir -p "$OUTPUT_ROOT" "$SITE_PLOTS" "$GPU_PLOTS"; fi
 
 echo "============================================================"
-echo "$SITE GPU fixed-resource study"
+echo "$SITE GPU experimental campaign"
 echo "Host:             $HOST"
 echo "GPU:              $GPU_NAME"
 echo "Torch device:     $DEVICE"
@@ -152,9 +170,9 @@ run_benchmark() {
     local events="$2"
     local variant="${3:-}"
     local mode="${4:-compiled}"
-    local flags=()
+    local flags=("${resume_flags[@]}")
     local runner=(python benchmark_training.py --backend "$backend")
-    if [[ "$backend" == "jax" ]]; then
+    if [[ "$backend" == "jax" && "$SITE" != aurora ]]; then
         runner=(env -u CUDA_HOME -u CUDA_PATH -u ROCM_HOME -u ROCM_PATH micromamba run -p "$JAX_ENV" python benchmark_training.py --backend jax)
     fi
     if [[ "$mode" == "eager" ]]; then flags+=(--no-compile); fi
@@ -197,28 +215,64 @@ run_benchmark() {
     )
 }
 
+failures=0
+attempt() {
+    if ! "$@"; then
+        echo "FAILED: $*" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+if [[ "$STATUS_ONLY" != 1 ]]; then
+    valid_variants=()
+    for variant in "${SYCL_VARIANTS[@]}"; do
+        if verify_sycl_variant "$variant"; then
+            valid_variants+=("$variant")
+        else
+            failures=$((failures + 1))
+        fi
+    done
+    SYCL_VARIANTS=("${valid_variants[@]}")
+fi
+
 for events in "${FIXED_EVENTS[@]}"; do
     if enabled torch; then
-        run_benchmark torch "$events"
-        run_benchmark torch "$events" "" eager
+        attempt run_benchmark torch "$events"
+        attempt run_benchmark torch "$events" "" eager
     fi
-    if enabled triton; then run_benchmark triton "$events"; fi
+    if enabled triton; then attempt run_benchmark triton "$events"; fi
     if enabled jax; then
-        run_benchmark jax "$events"
-        run_benchmark jax "$events" "" eager
+        attempt run_benchmark jax "$events"
+        attempt run_benchmark jax "$events" "" eager
     fi
     for variant in "${SYCL_VARIANTS[@]}"; do
-        run_benchmark sycl "$events" "$variant"
+        attempt run_benchmark sycl "$events" "$variant"
     done
 done
 
-if [[ "$REGIONS" == "1" && "$PLOT" == "1" ]]; then
+if enabled torch && [[ "$CHARACTERIZE" == 1 ]]; then
+    for events in "${FIXED_EVENTS[@]}"; do
+        attempt python characterize_loits.py --site "$SITE" --device "$DEVICE" \
+            --events "$events" --grid-size "$GRID" --warmup "$WARMUP" --iterations "$ITERS" \
+            --seed "$SEED" --output "$WORKLOAD_ROOT" "${resume_flags[@]}"
+    done
+fi
+
+if enabled torch && [[ "$INDUCTOR" == 1 ]]; then
+    attempt python benchmark_training.py --backend torch --site "$SITE" --device "$DEVICE" \
+        --events "${INDUCTOR_EVENTS:-100000}" --grid-size "$GRID" --warmup 2 --iterations 2 \
+        --seed "$SEED" --output "$INDUCTOR_ROOT" --inductor-inspection "${resume_flags[@]}"
+fi
+
+if [[ "$STATUS_ONLY" == 1 ]]; then exit "$((failures != 0))"; fi
+
+if [[ "$PLOT" == "1" ]]; then
     echo
     echo "============================================================"
     echo "Generate GPU fixed-resource plots"
     echo "============================================================"
 
-    python - <<PY
+    attempt python - <<PY
 from plotting.plot_fixed_resource import generate
 
 generate(
@@ -239,9 +293,11 @@ PY
 fi
 
 echo
-echo "Done."
+echo "Campaign finished: $failures unexpected failure(s)."
 echo "Results: $OUTPUT_ROOT/$SITE/fixed/"
-if [[ "$REGIONS" == "1" && "$PLOT" == "1" ]]; then
+if [[ "$PLOT" == "1" ]]; then
     echo "Plot:    $SITE_PLOTS/fixed.png"
     echo "GPU plot:$GPU_PLOTS/fixed.png"
 fi
+
+exit "$((failures != 0))"

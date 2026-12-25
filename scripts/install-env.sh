@@ -11,7 +11,6 @@ if [[ $# -gt 3 || ( -n "$MODE" && "$MODE" != --update ) ]]; then
 fi
 TORCH_VERSION="${TORCH_VERSION:-2.13.0}"
 JAX_VERSION="${JAX_VERSION:-0.12.2}"
-DPCPP_VERSION="${DPCPP_VERSION:-2026.1.1}"
 case "$SITE" in
     pinwheel|instinct|cpu) TARGET=cpu ;;
     mercury|phoenix) TARGET=cuda ;;
@@ -19,6 +18,11 @@ case "$SITE" in
     aurora) TARGET=xpu ;;
     *) echo "Unknown site: $SITE" >&2; exit 2 ;;
 esac
+
+if [[ "$SITE" == aurora && ( "$KIND" == torch || "$KIND" == jax ) ]]; then
+    echo "Aurora uses the site frameworks module: module load frameworks"
+    exit 0
+fi
 
 case "$KIND" in
     torch|jax) PREFIX="$ROOT/.envs/$SITE/$KIND" ;;
@@ -66,7 +70,6 @@ if [[ "$KIND" == "torch" ]]; then
                 rocr-runtime=7.2.4 rocm-comgr=7.2.4
             )
             ;;
-        xpu) packages+=("dpcpp_impl_linux-64=$DPCPP_VERSION") ;;
     esac
 fi
 if [[ "$MODE" == --update ]]; then
@@ -97,7 +100,6 @@ case "$KIND" in
             cpu) INDEX=https://download.pytorch.org/whl/cpu ;;
             cuda) INDEX=https://download.pytorch.org/whl/cu129 ;;
             hip) INDEX=https://download.pytorch.org/whl/rocm7.2 ;;
-            xpu) INDEX=https://download.pytorch.org/whl/xpu ;;
         esac
         INDEX="${TORCH_INDEX_URL:-$INDEX}"
         if [[ -n "${PIP_LOCK:-}" ]]; then
@@ -118,7 +120,6 @@ case "$KIND" in
         case "$TARGET" in
             cuda) test -x "$CONDA_PREFIX/bin/nvcc" ;;
             hip) test -x "$CONDA_PREFIX/bin/hipcc" ;;
-            xpu) test -x "$CONDA_PREFIX/bin/icpx" ;;
         esac
         ;;
     jax)
@@ -126,7 +127,6 @@ case "$KIND" in
             cpu) SPEC="jax==$JAX_VERSION" ;;
             cuda) SPEC="jax[cuda12]==$JAX_VERSION" ;;
             hip) SPEC="jax[rocm7-device-gfx942]==$JAX_VERSION" ;;
-            xpu) SPEC="jax[oneapi]==$JAX_VERSION" ;;
         esac
         INDEX_ARGS=()
         if [[ "$TARGET" == hip ]]; then
@@ -158,6 +158,6 @@ python -m pip check
 micromamba list --explicit > "$CONDA_PREFIX/quantom-conda-lock.txt"
 python -m pip freeze > "$CONDA_PREFIX/quantom-pip-lock.txt"
 printf '%s\n' "SITE=$SITE" "KIND=$KIND" "TARGET=$TARGET" "TORCH_VERSION=$TORCH_VERSION" \
-    "JAX_VERSION=$JAX_VERSION" "DPCPP_VERSION=$DPCPP_VERSION" "TORCH_INDEX_URL=${TORCH_INDEX_URL:-${INDEX:-}}" \
+    "JAX_VERSION=$JAX_VERSION" "TORCH_INDEX_URL=${TORCH_INDEX_URL:-${INDEX:-}}" \
     "JAX_SPEC=${JAX_SPEC:-${SPEC:-}}" > "$CONDA_PREFIX/quantom-install.txt"
 echo "Environment: $PREFIX"

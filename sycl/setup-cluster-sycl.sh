@@ -144,6 +144,16 @@ export ACPP_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/adaptivecpp-$ACPP_REF"
 export DPCPP_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/intel-llvm-$DPCPP_REF"
 
 configure_environment() {
+    if [[ "$SITE" == aurora ]]; then
+        case ":${LOADEDMODULES:-}:" in
+            *:frameworks:*|*:frameworks/*:*) ;;
+            *) echo "Load Aurora's frameworks module: module load frameworks" >&2; exit 2 ;;
+        esac
+        export DPCPP_XPU_CXX="$(command -v icpx)"
+        [[ -x "$DPCPP_XPU_CXX" ]] || { echo "System icpx not found." >&2; exit 2; }
+        unset ACPP_GCC_SYSROOT ACPP_GCC_INSTALL_DIR
+        return
+    fi
     local expected="$ROOT/.envs/$SITE/torch"
     if [[ -z "${CONDA_PREFIX:-}" || ! "$CONDA_PREFIX" -ef "$expected" ]]; then
         echo "Activate the site Torch environment: micromamba activate $expected" >&2
@@ -195,10 +205,6 @@ configure_environment() {
         hip)
             export ROCM_PATH="$CONDA_PREFIX" ROCM_HOME="$CONDA_PREFIX"
             bash "$ROOT/scripts/check-rocm.sh"
-            ;;
-        xpu)
-            export DPCPP_XPU_CXX="$CONDA_PREFIX/bin/icpx"
-            [[ -x "$DPCPP_XPU_CXX" ]] || { echo "Conda DPC++ compiler missing from $CONDA_PREFIX" >&2; exit 2; }
             ;;
     esac
 }
@@ -406,10 +412,10 @@ build_dpcpp_backend() {
 
     if [[ "$SITE" == "aurora" ]]; then
         if ! command -v "${DPCPP_XPU_CXX:-${DPCPP_CXX:-icpx}}" >/dev/null 2>&1; then
-            echo "ERROR: Conda DPC++ compiler not found." >&2
+            echo "ERROR: System DPC++ compiler not found." >&2
             exit 127
         fi
-        DPCPP_PREFIX="$CONDA_PREFIX" make build-sycl-dpcpp \
+        DPCPP_PREFIX="" QUANTOM_TOOLCHAIN_REV=site ONEAPI_DEVICE_SELECTOR=level_zero:gpu make build-sycl-dpcpp \
             SYCL_VARIANT="$DPCPP_VARIANT" SYCL_TARGET=xpu
     else
         local selector="$GPU_BACKEND:gpu"

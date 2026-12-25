@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import csv
+import json
 import math
 import re
 import statistics
@@ -420,7 +421,7 @@ def fmt(value, digits=2):
     return f"{value:.{digits}f}"
 
 
-def summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages):
+def summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages, oom=()):
     lines = ["# JPDC paper metrics", "", "Speedup is always defined as baseline runtime / candidate runtime.", ""]
     lines += ["## Source metrics", "", "| Implementation | Core | Interface | Support | Total SLOC | Tokens | SLOC ratio | Token ratio |",
               "|---|---:|---:|---:|---:|---:|---:|---:|"]
@@ -478,6 +479,11 @@ def summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages):
                 dominant = max(impl_rows, key=lambda row: row["fraction_pct"])
                 lines.append(f"- {implementation} ({threads or 'GPU'}): forward {dominant['forward_total_ms']:.3f} ms, backward {dominant['backward_total_ms']:.3f} ms, profiled fraction {dominant['profiled_loits_fraction_pct']:.1f}%; dominant stage {dominant['direction']} {dominant['stage']} ({dominant['fraction_pct']:.1f}%)")
             lines.append("")
+    if oom:
+        lines += ["## Out-of-memory runs", ""]
+        for row in oom:
+            lines.append(f"- {row['site']} — {impl_label(series_key(row))}, {row['events']:,} events, {row['phase']}: OOM")
+        lines.append("")
     return "\n".join(lines) + "\n"
 
 
@@ -525,6 +531,10 @@ def main():
     stages = stage_rows(rows)
     stage_pairs = stage_pairwise_rows(stages)
     inventory = inventory_rows(rows)
+    oom = [json.loads(path.read_text()) for path in sorted(Path(args.input).rglob("oom_*.json"))]
+    oom = [row for row in oom if row["site"] in args.sites]
+    (output / "oom.csv").unlink(missing_ok=True)
+    write_csv(output / "oom.csv", oom)
 
     write_csv(output / "sloc.csv", sloc)
     write_csv(output / "fixed_runtime.csv", fixed)
@@ -539,14 +549,14 @@ def main():
     write_csv(output / "stage_speedups.csv", stage_pairs)
     write_csv(output / "experiment_inventory.csv", inventory)
     output.mkdir(parents=True, exist_ok=True)
-    (output / "summary.md").write_text(summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages))
+    (output / "summary.md").write_text(summary_markdown(sloc, fixed, fixed_pairs, strong, weak, stages, oom))
     (output / "paper_metrics.tex").write_text(latex_macros(sloc, fixed, fixed_pairs))
 
     for name in (
         "summary.md", "sloc.csv", "fixed_runtime.csv", "fixed_runtime_all_threads.csv", "framework_comparison.csv", "fixed_speedups.csv",
         "strong_scaling.csv", "strong_speedups.csv", "weak_scaling.csv",
         "weak_speedups.csv", "stage_breakdown.csv", "stage_speedups.csv",
-        "experiment_inventory.csv", "paper_metrics.tex",
+        "experiment_inventory.csv", "oom.csv", "paper_metrics.tex",
     ):
         path = output / name
         if path.exists():

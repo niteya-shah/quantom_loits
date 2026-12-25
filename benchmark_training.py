@@ -1,5 +1,6 @@
 import argparse
 import csv
+import json
 import os
 import re
 import subprocess
@@ -8,10 +9,12 @@ import tempfile
 import time
 from pathlib import Path
 
-from experiment_utils import diagnostic_run, phase, write_provenance
+from experiment_utils import (compatible, complete_csv, diagnostic_run, matches,
+                              package_versions, phase, read_json, status, write_provenance)
 
 
 BACKENDS = ("torch", "cpp", "openmp", "sycl", "triton", "jax")
+OOM_EXIT_CODE = 86
 
 
 def safe_component(value):
@@ -21,9 +24,10 @@ def safe_component(value):
 def implementation_metadata(backend):
     if backend != "sycl":
         return backend
-    from sycl.backend import selected_variant
-
-    return selected_variant()
+    variant = os.environ.get("QUANTOM_SYCL_VARIANT")
+    if not variant:
+        raise RuntimeError("QUANTOM_SYCL_VARIANT must be set explicitly for the SYCL backend")
+    return variant
 
 
 def native_threads(backend, device):
@@ -188,6 +192,207 @@ def print_backends(device):
         print(f"{backend:8s} {state}{suffix}")
 
 
+def case_metadata(args):
+    implementation = implementation_metadata(args.backend)
+    if args.no_compile and args.backend in ("torch", "jax"):
+        implementation += "-eager"
+    return row_metadata(args, implementation, native_threads(args.backend, args.device))
+
+
+def case_stem(args, kind):
+    metadata = case_metadata(args)
+    return result_stem(kind, metadata["implementation"], args.device, args.events, metadata["threads"])
+
+
+def oom_error(exc):
+    message = f"{type(exc).__name__}: {exc}".lower()
+    return isinstance(exc, MemoryError) or bool(re.search(
+        r"out[ _-]*of[ _-]*(?:(?:device|host)[ _-]*)?memory|std::bad_alloc|cannot allocate memory",
+        message,
+    ))
+
+
+def record_oom(args, kind, exc):
+    result = result_directory(args)
+    result.mkdir(parents=True, exist_ok=True)
+    stem = case_stem(args, kind)
+    for suffix in (".csv", ".json"):
+        (result / f"{stem}{suffix}").unlink(missing_ok=True)
+    if kind == "regions":
+        (result / f"{case_stem(args, 'trace')}.json").unlink(missing_ok=True)
+    metadata = case_metadata(args)
+    metadata.update(phase=kind, status="OOM", error=str(exc),
+                    xla_preallocate=os.environ.get("XLA_PYTHON_CLIENT_PREALLOCATE", ""),
+                    xla_mem_fraction=os.environ.get("XLA_CLIENT_MEM_FRACTION", ""),
+                    packages=package_versions(), modules=os.environ.get("LOADEDMODULES", ""),
+                    runtime_env={key: os.environ[key] for key in os.environ
+                                 if key.startswith(("XLA_", "ZE_", "ACPP_", "ONEAPI_"))})
+    if args.backend == "sycl":
+        from sycl.backend import _read_metadata
+        metadata["sycl"] = _read_metadata()
+    path = result / f"oom_{stem}.json"
+    path.write_text(json.dumps(metadata, indent=2) + "\n")
+    print(f"OOM: {metadata['implementation']} {args.events} events ({kind}); {path}", file=sys.stderr)
+
+
+def phase_state(args, kind):
+    result = result_directory(args)
+    stem = case_stem(args, kind)
+    metadata = case_metadata(args)
+    oom = read_json(result / f"oom_{stem}.json")
+    if (matches(oom, metadata) and oom.get("status") == "OOM"
+            and compatible(oom, args.backend, args.device)):
+        return "OOM" if not args.retry_oom else "PENDING"
+    if kind == "diagnostics":
+        log = result / f"{stem}.log"
+        try:
+            timing = result / f"{case_stem(args, 'training')}.json"
+            if (log.stat().st_mtime_ns >= timing.stat().st_mtime_ns
+                    and "QUANTOM_PHASE complete" in log.read_text().splitlines()):
+                return "COMPLETE"
+            return "PENDING"
+        except OSError:
+            return "PENDING"
+    provenance = read_json(result / f"{stem}.json")
+    if not compatible(provenance, args.backend, args.device):
+        return "PENDING"
+    compiled = args.backend in ("torch", "jax") and not args.no_compile
+    metadata.update(compilation=("regions" if kind == "regions" else "regional") if compiled else "eager",
+                    rng_dtype="float64")
+    metric = "cpu_ms" if kind == "regions" else "wall_ms"
+    if not complete_csv(result / f"{stem}.csv", metadata, args.iterations, "occurrence",
+                        metric, "gan::training_iteration"):
+        return "PENDING"
+    if kind == "regions" and args.trace and not (result / f"{case_stem(args, 'trace')}.json").is_file():
+        return "PENDING"
+    if args.inductor_inspection:
+        try:
+            if "Output code" not in inspection_log(args).read_text():
+                return "PENDING"
+        except OSError:
+            return "PENDING"
+    return "COMPLETE"
+
+
+def inspection_log(args):
+    return result_directory(args) / f"{case_stem(args, 'inductor')}.log"
+
+
+def clear_phase(args, kind):
+    result = result_directory(args)
+    stem = case_stem(args, kind)
+    for suffix in (".csv", ".json", ".log"):
+        (result / f"{stem}{suffix}").unlink(missing_ok=True)
+    (result / f"oom_{stem}.json").unlink(missing_ok=True)
+    if kind == "regions":
+        (result / f"{case_stem(args, 'trace')}.json").unlink(missing_ok=True)
+    if args.inductor_inspection:
+        inspection_log(args).unlink(missing_ok=True)
+
+
+def run_phases(args):
+    result = result_directory(args)
+    kinds = ["training"]
+    if args.regions:
+        kinds.append("regions")
+    if args.diagnostics and args.backend in ("torch", "jax"):
+        kinds.append("diagnostics")
+
+    states = {kind: phase_state(args, kind) if args.resume or args.status_only else "PENDING"
+              for kind in kinds}
+    if states["training"] == "PENDING" and "diagnostics" in states:
+        states["diagnostics"] = "PENDING"
+    metadata = case_metadata(args)
+    argv = [arg for arg in sys.argv if arg not in ("--diagnostics", "--regions", "--trace",
+                                                    "--resume", "--status-only", "--retry-oom", "--inductor-inspection")]
+    failures = []
+    for kind in kinds:
+        state = states[kind]
+        if kind != "training" and states["training"] in ("OOM", "FAILED"):
+            state = "BLOCKED"
+        label = "inductor" if args.inductor_inspection else kind
+        status(args.site, metadata["implementation"], args.events, label, state)
+        if args.status_only or state != "PENDING":
+            continue
+        result.mkdir(parents=True, exist_ok=True)
+        clear_phase(args, kind)
+        if kind == "training" and not args.inductor_inspection:
+            clear_phase(args, "diagnostics")
+            if phase_state(args, "regions") != "COMPLETE" or not args.resume:
+                clear_phase(args, "regions")
+        stem = case_stem(args, kind)
+        if kind == "diagnostics":
+            code = diagnostic_run(result / f"{stem}.log", args.backend)
+        else:
+            command = [sys.executable, *argv, "--phase", kind]
+            if kind == "regions" and args.trace:
+                command.append("--trace")
+            if args.inductor_inspection:
+                env = os.environ.copy()
+                env.pop("TORCHINDUCTOR_CACHE_DIR", None)
+                env["TORCH_LOGS"] = "output_code,graph_breaks,recompiles"
+                with inspection_log(args).open("w") as log:
+                    code = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
+            else:
+                code = subprocess.run(command).returncode
+        if code == OOM_EXIT_CODE:
+            if not (result / f"oom_{stem}.json").is_file():
+                raise RuntimeError(f"{kind} returned OOM without a failure record")
+            states[kind] = "OOM"
+            if kind == "training" and not args.inductor_inspection:
+                clear_phase(args, "regions")
+                clear_phase(args, "diagnostics")
+        elif code:
+            for suffix in (".csv", ".json"):
+                (result / f"{stem}{suffix}").unlink(missing_ok=True)
+            states[kind] = "FAILED"
+            failures.append(f"{kind} failed (exit {code}): {result / stem}")
+        else:
+            states[kind] = phase_state(args, kind)
+            if states[kind] != "COMPLETE":
+                states[kind] = "FAILED"
+                failures.append(f"{kind}: missing or incomplete output: {result / stem}")
+        status(args.site, metadata["implementation"], args.events, label, states[kind])
+    if failures:
+        raise RuntimeError("; ".join(failures))
+
+
+def run_worker(args, parser):
+    if args.backend == "jax":
+        import jax
+        from jax_backend.gan import select_device
+
+        jax.config.update("jax_enable_compilation_cache", False)
+        try:
+            device = select_device(args.device)
+        except (ValueError, RuntimeError) as exc:
+            if oom_error(exc):
+                raise
+            parser.error(str(exc))
+        with jax.default_device(device):
+            run(args)
+        return
+
+    from loits import backend_status
+
+    ok, reason = backend_status(args.backend, args.device)
+    if not ok:
+        message = f"backend={args.backend!r} unavailable for device={args.device!r}: {reason}"
+        if oom_error(RuntimeError(message)):
+            raise RuntimeError(message)
+        parser.error(message)
+
+    def execute():
+        run(args, args.phase == "regions")
+
+    if args.backend == "torch" and not args.no_compile and "TORCHINDUCTOR_CACHE_DIR" not in os.environ:
+        with tempfile.TemporaryDirectory(prefix="quantom-inductor-") as cache:
+            os.environ["TORCHINDUCTOR_CACHE_DIR"] = cache
+            execute()
+    else:
+        execute()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--backend", default="torch", choices=BACKENDS)
@@ -202,9 +407,14 @@ def main():
     parser.add_argument("--experiment", default="fixed", choices=("fixed", "strong", "weak"))
     parser.add_argument("--diagnostics", action="store_true")
     parser.add_argument("--diagnostic-only", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--phase", choices=("training", "regions"), help=argparse.SUPPRESS)
     parser.add_argument("--no-compile", action="store_true")
     parser.add_argument("--regions", action="store_true")
     parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--status-only", action="store_true")
+    parser.add_argument("--retry-oom", action="store_true")
+    parser.add_argument("--inductor-inspection", action="store_true")
     parser.add_argument("--list-backends", action="store_true")
     args = parser.parse_args()
 
@@ -218,49 +428,27 @@ def main():
     if args.events < 1 or args.grid_size < 2 or args.warmup < 0 or args.iterations < 1:
         parser.error("positive events/iterations, nonnegative warmup, and at least two grid points are required")
 
-    if args.diagnostics and not args.diagnostic_only and args.backend in ("torch", "jax"):
-        timing_argv = [arg for arg in sys.argv if arg != "--diagnostics"]
-        subprocess.run([sys.executable, *timing_argv], check=True)
-        implementation = args.backend + ("-eager" if args.no_compile else "")
-        stem = result_stem("diagnostics", implementation, args.device, args.events,
-                           native_threads(args.backend, args.device))
-        diagnostic_run(result_directory(args) / f"{stem}.log", args.backend)
+    if args.backend == "jax" and (args.regions or args.trace or args.phase == "regions"):
+        parser.error("region profiling is not supported for JAX")
+
+    if args.inductor_inspection and (args.backend != "torch" or args.no_compile or args.regions or args.diagnostics):
+        parser.error("Inductor inspection requires compiled Torch without profiling or diagnostics")
+
+    if not args.phase and not args.diagnostic_only:
+        run_phases(args)
         return
 
-    if args.backend == "jax":
-        if args.regions or args.trace:
-            parser.error("region profiling is not supported for JAX")
-        import jax
-        from jax_backend.gan import select_device
-
-        jax.config.update("jax_enable_compilation_cache", False)
-        try:
-            device = select_device(args.device)
-        except (ValueError, RuntimeError) as exc:
-            parser.error(str(exc))
-        with jax.default_device(device):
-            run(args)
-        return
-
-    from loits import backend_status
-
-    ok, reason = backend_status(args.backend, args.device)
-    if not ok:
-        message = f"backend={args.backend!r} unavailable for device={args.device!r}: {reason}"
-        parser.error(message)
-
-    def execute():
-        run(args, False)
-        if args.regions and not args.diagnostic_only:
-            run(args, True)
-
-    if args.backend == "torch" and not args.no_compile and "TORCHINDUCTOR_CACHE_DIR" not in os.environ:
-        with tempfile.TemporaryDirectory(prefix="quantom-inductor-") as cache:
-            os.environ["TORCHINDUCTOR_CACHE_DIR"] = cache
-            execute()
-    else:
-        execute()
+    kind = "diagnostics" if args.diagnostic_only else args.phase
+    marker = result_directory(args) / f"oom_{case_stem(args, kind)}.json"
+    marker.unlink(missing_ok=True)
+    try:
+        run_worker(args, parser)
+    except Exception as exc:
+        if not oom_error(exc):
+            raise
+        record_oom(args, kind, exc)
+        return OOM_EXIT_CODE
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
