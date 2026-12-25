@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-
+set -e
 
 usage() {
   cat >&2 <<'USAGE'

@@ -2,39 +2,27 @@
 set -e
 
 
-# Fetch exact pinned sources, then build within the site's toolchain directory.
-modules_odyssey() {
-       module load gcc/13.2
-       module load cmake/3.31.1
-       module load boost/1.75
-       module load hwloc/2.4.0
-       module load rocm/7.2.4
-   :
+modules_host() {
+    module load gcc/13.2 cmake/3.31.1 boost/1.75 hwloc/2.4.0
 }
 
-modules_h200() {
-    modules_instinct
-    module load cuda/12.9
-}
-
-modules_instinct() {
-    # Instinct is used only for CPU scaling. No CUDA/ROCm modules are loaded.
-    module load gcc/13.2
-    module load cmake/3.31.1
-    module load boost/1.75
-    module load hwloc/2.4.0
-    :
-}
-
-modules_aurora() {
-    # Aurora provides PyTorch/XPU and DPC++ through this module. AdaptiveCpp is
-    # intentionally disabled there.
-    module load frameworks
+load_modules() {
+    [[ "${SKIP_SITE_MODULES:-0}" != "1" ]] || return 0
+    if [[ "$SITE" == "aurora" ]]; then
+        module load frameworks
+        return
+    fi
+    modules_host
+    case "$SITE" in
+        oregon) module load cuda/12.9 rocm/7.2.4 ;;
+        mercury|phoenix) module load cuda/12.9 ;;
+        odyssey) module load rocm/7.2.4 ;;
+    esac
 }
 
 usage() {
-    echo "usage: $0 <instinct|pinwheel|mercury|phoenix|odyssey|aurora> <fetch|build> [all|acpp|dpcpp]" >&2
-    echo "Run scripts/pin-toolchains.sh once before fetch/build (except Aurora)." >&2
+    echo "usage: $0 oregon <fetch|install> [all|acpp|dpcpp]" >&2
+    echo "       $0 <instinct|pinwheel|mercury|phoenix|odyssey|aurora> build [all|acpp|dpcpp]" >&2
 }
 
 [[ $# -ge 2 && $# -le 3 ]] || {
@@ -46,13 +34,9 @@ SITE="$1"
 ACTION="$2"
 REQUESTED="${3:-all}"
 
-case "$ACTION" in
-    fetch|build) ;;
-    *)
-        echo "ERROR: action must be fetch or build" >&2
-        usage
-        exit 2
-        ;;
+case "$SITE:$ACTION" in
+    oregon:fetch|oregon:install|instinct:build|pinwheel:build|mercury:build|phoenix:build|odyssey:build|aurora:build) ;;
+    *) usage; exit 2 ;;
 esac
 
 case "$REQUESTED" in
@@ -64,14 +48,20 @@ case "$REQUESTED" in
         ;;
 esac
 
+LLVM_TARGETS=cpu,cuda,hip
+DPCPP_TARGETS=cpu,cuda,hip
+
 case "$SITE" in
+    oregon)
+        GPU_BACKEND=all
+        GPU_ARCH=
+        ACPP_TARGET=all
+        ;;
     odyssey)
         GPU_BACKEND=hip
         GPU_ARCH=gfx942
         ACPP_TARGET=hip
         ACPP_ARCH=gfx942
-        LLVM_TARGETS=cpu,hip
-        DPCPP_TARGETS=hip
         ACPP_VARIANT=acpp-odyssey-mi300a
         DPCPP_VARIANT=dpcpp-odyssey-mi300a
         ;;
@@ -80,8 +70,6 @@ case "$SITE" in
         GPU_ARCH=sm_90
         ACPP_TARGET=cuda
         ACPP_ARCH=sm_90
-        LLVM_TARGETS=cpu,cuda
-        DPCPP_TARGETS=cuda
         ACPP_VARIANT=acpp-$SITE-h200
         DPCPP_VARIANT=dpcpp-$SITE-h200
         ;;
@@ -90,8 +78,6 @@ case "$SITE" in
         GPU_ARCH=
         ACPP_TARGET=cpu
         ACPP_ARCH=
-        LLVM_TARGETS=cpu
-        DPCPP_TARGETS=cpu
         ACPP_VARIANT=acpp-$SITE-cpu
         DPCPP_VARIANT=dpcpp-$SITE-cpu
         ;;
@@ -100,8 +86,6 @@ case "$SITE" in
         GPU_ARCH=
         ACPP_TARGET=
         ACPP_ARCH=
-        LLVM_TARGETS=
-        DPCPP_TARGETS=xpu
         ACPP_VARIANT=
         DPCPP_VARIANT=dpcpp-aurora-pvc
         if [[ "$REQUESTED" == "acpp" ]]; then
@@ -121,6 +105,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 TOOLCHAIN_ROOT="${TOOLCHAIN_ROOT:-$ROOT/.toolchains}"
+mkdir -p "$TOOLCHAIN_ROOT"
+TOOLCHAIN_ROOT="$(cd "$TOOLCHAIN_ROOT" && pwd)"
 TOOLCHAIN_SOURCE_ROOT="$TOOLCHAIN_ROOT/sources"
 TOOLCHAIN_WORK_ROOT="$TOOLCHAIN_ROOT/work"
 JOBS="${JOBS:-$(nproc)}"
@@ -143,16 +129,16 @@ fi
 
 mkdir -p "$TOOLCHAIN_ROOT" "$TOOLCHAIN_SOURCE_ROOT" "$TOOLCHAIN_WORK_ROOT"
 
-SITE_ROOT="$TOOLCHAIN_ROOT/$SITE"
-mkdir -p "$SITE_ROOT"
+SHARED_ROOT="$TOOLCHAIN_ROOT/oregon"
+mkdir -p "$SHARED_ROOT"
 
-LLVM_PREFIX="$SITE_ROOT/llvm-$LLVM_REF"
-ACPP_PREFIX="$SITE_ROOT/adaptivecpp-$ACPP_REF-llvm-$LLVM_REF"
-DPCPP_PREFIX="$SITE_ROOT/dpcpp-$DPCPP_REF"
+LLVM_PREFIX="$SHARED_ROOT/llvm-$LLVM_REF"
+ACPP_PREFIX="$SHARED_ROOT/adaptivecpp-$ACPP_REF-llvm-$LLVM_REF"
+DPCPP_PREFIX="$SHARED_ROOT/dpcpp-$DPCPP_REF"
 
-export LLVM_WORKDIR="$TOOLCHAIN_WORK_ROOT/$SITE/llvm-$LLVM_REF"
-export ACPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/$SITE/acpp-$ACPP_REF-llvm-$LLVM_REF"
-export DPCPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/$SITE/dpcpp-$DPCPP_REF"
+export LLVM_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/llvm-$LLVM_REF"
+export ACPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/acpp-$ACPP_REF-llvm-$LLVM_REF"
+export DPCPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/dpcpp-$DPCPP_REF"
 
 export LLVM_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/llvm-$LLVM_REF"
 export ACPP_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/adaptivecpp-$ACPP_REF"
@@ -199,7 +185,7 @@ configure_host_gcc() {
 }
 
 resolve_vendor_paths() {
-    if [[ "$GPU_BACKEND" == "cuda" ]]; then
+    if [[ "$GPU_BACKEND" == "cuda" || "$SITE" == "oregon" ]]; then
         if [[ -z "${CUDA_PATH:-}" ]]; then
             if [[ -n "${CUDA_HOME:-}" ]]; then
                 export CUDA_PATH="$CUDA_HOME"
@@ -210,10 +196,11 @@ resolve_vendor_paths() {
             fi
         fi
         [[ -n "${CUDA_PATH:-}" && -d "$CUDA_PATH" ]] || {
-            echo "ERROR: CUDA_PATH could not be resolved; update modules_${SITE}()." >&2
+            echo "ERROR: set CUDA_PATH to the installed CUDA toolkit." >&2
             exit 2
         }
-    elif [[ "$GPU_BACKEND" == "hip" ]]; then
+    fi
+    if [[ "$GPU_BACKEND" == "hip" || "$SITE" == "oregon" ]]; then
         if [[ -z "${ROCM_PATH:-}" ]]; then
             if [[ -n "${ROCM_HOME:-}" ]]; then
                 export ROCM_PATH="$ROCM_HOME"
@@ -222,7 +209,7 @@ resolve_vendor_paths() {
             fi
         fi
         [[ -n "${ROCM_PATH:-}" && -d "$ROCM_PATH" ]] || {
-            echo "ERROR: ROCM_PATH could not be resolved; update modules_odyssey()." >&2
+            echo "ERROR: set ROCM_PATH to the installed ROCm toolkit." >&2
             exit 2
         }
     fi
@@ -258,6 +245,7 @@ print_config() {
             echo "DPC++:               site-provided"
         else
             echo "DPC++ ref:           $DPCPP_REF"
+            echo "DPC++ targets:       $DPCPP_TARGETS"
             echo "DPC++ source:        $DPCPP_SOURCE_DIR"
             echo "DPC++ prefix:        $DPCPP_PREFIX"
         fi
@@ -279,52 +267,73 @@ fetch_dpcpp_source() {
     [[ "$(git -C "$DPCPP_SOURCE_DIR" rev-parse HEAD)" == "$DPCPP_REF" ]]
 }
 
+require_source() {
+    local source="$1" ref="$2"
+    if [[ "$(git -C "$source" rev-parse HEAD 2>/dev/null)" != "$ref" ]]; then
+        echo "Missing pinned source: $source ($ref). Run $0 oregon fetch all." >&2
+        exit 2
+    fi
+}
+
+llvm_ready() {
+    [[ -x "$LLVM_PREFIX/bin/clang++" && -x "$LLVM_PREFIX/bin/llvm-config" &&
+       -f "$LLVM_PREFIX/quantom-llvm-info.txt" ]] &&
+        grep -Fxq "commit=$LLVM_REF" "$LLVM_PREFIX/quantom-llvm-info.txt" &&
+        grep -Fxq "requested_targets=$LLVM_TARGETS" "$LLVM_PREFIX/quantom-llvm-info.txt"
+}
+
+acpp_ready() {
+    llvm_ready && [[ -x "$ACPP_PREFIX/bin/acpp" && -f "$ACPP_PREFIX/quantom-acpp-info.txt" ]] &&
+        grep -Fxq "adaptivecpp_commit=$ACPP_REF" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
+        grep -Fxq "llvm_prefix=$LLVM_PREFIX" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
+        grep -Fxq "targets=cpu,cuda,hip" "$ACPP_PREFIX/quantom-acpp-info.txt"
+}
+
+dpcpp_ready() {
+    [[ -x "$DPCPP_PREFIX/bin/clang++" && -d "$DPCPP_PREFIX/lib" &&
+       -f "$DPCPP_PREFIX/quantom-dpcpp-info.txt" ]] &&
+        grep -Fxq "commit=$DPCPP_REF" "$DPCPP_PREFIX/quantom-dpcpp-info.txt" &&
+        grep -Fxq "targets=$DPCPP_TARGETS" "$DPCPP_PREFIX/quantom-dpcpp-info.txt"
+}
+
 install_llvm_for_acpp() {
-    if [[ -f "$LLVM_PREFIX/quantom-llvm-info.txt" && -x "$LLVM_PREFIX/bin/clang++" && -x "$LLVM_PREFIX/bin/llvm-config" ]]; then
-        echo "LLVM already installed: $LLVM_PREFIX"
+    if llvm_ready; then
+        echo "Reusing LLVM: $LLVM_PREFIX"
         return
     fi
-
-    echo
-    echo "=== Building/resuming LLVM $LLVM_VERSION for AdaptiveCpp ==="
-    LLVM_JOBS="$JOBS" ./sycl/install-llvm.sh \
-        "$LLVM_PREFIX" "$LLVM_TARGETS" "$LLVM_VERSION"
+    require_source "$LLVM_SOURCE_DIR" "$LLVM_REF"
+    LLVM_JOBS="$JOBS" ./sycl/install-llvm.sh "$LLVM_PREFIX" "$LLVM_TARGETS" "$LLVM_VERSION"
+    llvm_ready
 }
 
 install_acpp() {
-    if [[ -f "$ACPP_PREFIX/quantom-acpp-info.txt" && -x "$ACPP_PREFIX/bin/acpp" ]]; then
-        echo "AdaptiveCpp already installed: $ACPP_PREFIX"
+    if acpp_ready; then
+        echo "Reusing AdaptiveCpp: $ACPP_PREFIX"
         return
     fi
-
-    echo
-    echo "=== Building/resuming AdaptiveCpp $ACPP_REF ==="
-    if [[ "$GPU_BACKEND" == "cpu" ]]; then
-        ACPP_CPU_ONLY=1 ACPP_REF="$ACPP_REF" ACPP_JOBS="$JOBS" ./sycl/install-acpp.sh \
-            "$ACPP_PREFIX" "$LLVM_PREFIX" "$ACPP_REF"
-    else
-        ACPP_REF="$ACPP_REF" ACPP_JOBS="$JOBS" ./sycl/install-acpp.sh \
-            "$ACPP_PREFIX" "$LLVM_PREFIX" "$ACPP_REF"
-    fi
+    require_source "$ACPP_SOURCE_DIR" "$ACPP_REF"
+    ACPP_REF="$ACPP_REF" ACPP_JOBS="$JOBS" ./sycl/install-acpp.sh "$ACPP_PREFIX" "$LLVM_PREFIX" "$ACPP_REF"
+    acpp_ready
 }
 
 install_dpcpp() {
-    if [[ -f "$DPCPP_PREFIX/quantom-dpcpp-info.txt" && -x "$DPCPP_PREFIX/bin/clang++" && -d "$DPCPP_PREFIX/lib" ]]; then
-        echo "DPC++ already built: $DPCPP_PREFIX"
+    if dpcpp_ready; then
+        echo "Reusing DPC++: $DPCPP_PREFIX"
         return
     fi
-
-    echo
-    echo "=== Building/resuming DPC++ ($DPCPP_TARGETS) ==="
-    DPCPP_REF="$DPCPP_REF" DPCPP_JOBS="$JOBS" ./sycl/install-dpcpp.sh \
-        "$DPCPP_PREFIX" "$DPCPP_TARGETS" "$DPCPP_REF"
+    require_source "$DPCPP_SOURCE_DIR" "$DPCPP_REF"
+    DPCPP_REF="$DPCPP_REF" DPCPP_JOBS="$JOBS" ./sycl/install-dpcpp.sh "$DPCPP_PREFIX" "$DPCPP_TARGETS" "$DPCPP_REF"
+    dpcpp_ready
 }
 
 build_acpp_backend() {
     echo
     echo "=== Building QuantOm AdaptiveCpp backend: $ACPP_VARIANT ==="
-    QUANTOM_TOOLCHAIN_REV="$(git -C "$ACPP_SOURCE_DIR" rev-parse HEAD)" \
-    QUANTOM_LLVM_REV="$(git -C "$LLVM_SOURCE_DIR" rev-parse HEAD)" \
+    local mask="$GPU_BACKEND"
+    if [[ "$GPU_BACKEND" == "cpu" ]]; then mask=omp; fi
+    ACPP_VISIBILITY_MASK="$mask" \
+    QUANTOM_TOOLCHAIN_REV="$ACPP_REF" \
+    QUANTOM_LLVM_REV="$LLVM_REF" \
     ACPP_PREFIX="$ACPP_PREFIX" LLVM_PREFIX="$LLVM_PREFIX" make build-sycl-acpp \
         SYCL_VARIANT="$ACPP_VARIANT" \
         SYCL_TARGET="$ACPP_TARGET" \
@@ -343,7 +352,9 @@ build_dpcpp_backend() {
         make build-sycl-dpcpp \
             SYCL_VARIANT="$DPCPP_VARIANT" SYCL_TARGET=xpu
     else
-        QUANTOM_TOOLCHAIN_REV="$DPCPP_REF" DPCPP_PREFIX="$DPCPP_PREFIX" make build-sycl-dpcpp \
+        local selector="$GPU_BACKEND:gpu"
+        if [[ "$GPU_BACKEND" == "cpu" ]]; then selector=native_cpu:cpu; fi
+        ONEAPI_DEVICE_SELECTOR="$selector" QUANTOM_TOOLCHAIN_REV="$DPCPP_REF" DPCPP_PREFIX="$DPCPP_PREFIX" make build-sycl-dpcpp \
             SYCL_VARIANT="$DPCPP_VARIANT" \
             SYCL_TARGET="$GPU_BACKEND" \
             SYCL_ARCH="$GPU_ARCH"
@@ -351,99 +362,48 @@ build_dpcpp_backend() {
 }
 
 if [[ "$ACTION" == "fetch" ]]; then
-    command -v git >/dev/null 2>&1 || { echo "ERROR: git is required for fetch mode" >&2; exit 127; }
     print_config
-
-    case "$REQUESTED" in
-        acpp)
-            fetch_acpp_sources
-            ;;
-        dpcpp)
-            if [[ "$SITE" == "aurora" ]]; then
-                echo "Aurora uses the site DPC++ installation; there is no DPC++ source to fetch."
-            else
-                fetch_dpcpp_source
-            fi
-            ;;
-        all)
-            fetch_acpp_sources
-            if [[ "$SITE" == "aurora" ]]; then
-                echo "Aurora uses the site DPC++ installation; there is no DPC++ source to fetch."
-            else
-                fetch_dpcpp_source
-            fi
-            ;;
-    esac
-
-    echo
-    echo "Source download complete. Build later with:"
-    echo "  ./sycl/setup-cluster-sycl.sh $SITE build $REQUESTED"
+    if [[ "$REQUESTED" != "dpcpp" ]]; then fetch_acpp_sources; fi
+    if [[ "$REQUESTED" != "acpp" ]]; then fetch_dpcpp_source; fi
+    echo "Source download complete. Run $0 oregon install $REQUESTED."
     exit 0
 fi
 
-# Build mode starts here. There are deliberately no git clone/fetch operations
-# below this point.
-if [[ "${SKIP_SITE_MODULES:-0}" != "1" ]]; then
-case "$SITE" in
-    odyssey) modules_odyssey ;;
-    mercury|phoenix) modules_h200 ;;
-    instinct|pinwheel) modules_instinct ;;
-    aurora)   modules_aurora ;;
-esac
-fi
-
+load_modules
 if [[ "$SITE" != "aurora" ]]; then
     configure_host_gcc
-fi
-if [[ "$SITE" != "aurora" ]]; then
     resolve_vendor_paths
-fi
-
-if [[ "$SITE" != "aurora" && "$REQUESTED" != "dpcpp" ]]; then
-    [[ "$(git -C "$LLVM_SOURCE_DIR" rev-parse HEAD)" == "$LLVM_REF" ]]
-    [[ "$(git -C "$ACPP_SOURCE_DIR" rev-parse HEAD)" == "$ACPP_REF" ]]
-fi
-if [[ "$SITE" != "aurora" && "$REQUESTED" != "acpp" ]]; then
-    [[ "$(git -C "$DPCPP_SOURCE_DIR" rev-parse HEAD)" == "$DPCPP_REF" ]]
 fi
 print_config
 
-case "$REQUESTED" in
-    acpp)
+if [[ "$ACTION" == "install" ]]; then
+    # Serialize shared builds across Oregon nodes.
+    exec 9>"$SHARED_ROOT/.install.lock"
+    flock 9
+    if [[ "$REQUESTED" != "dpcpp" ]]; then
         install_llvm_for_acpp
         install_acpp
-        build_acpp_backend
-        ;;
-    dpcpp)
-        if [[ "$SITE" != "aurora" ]]; then
-            install_dpcpp
-        fi
-        build_dpcpp_backend
-        ;;
-    all)
-        install_llvm_for_acpp
-        install_acpp
-        build_acpp_backend
-        if [[ "$SITE" != "aurora" ]]; then
-            install_dpcpp
-        fi
-        build_dpcpp_backend
-        ;;
-esac
-
-echo
-echo "============================================================"
-echo "Completed"
-echo "============================================================"
-if [[ "$REQUESTED" == "acpp" || "$REQUESTED" == "all" ]]; then
-    echo "AdaptiveCpp variant: $ACPP_VARIANT"
-    echo "  export QUANTOM_SYCL_VARIANT=$ACPP_VARIANT"
-fi
-if [[ "$REQUESTED" == "dpcpp" || "$REQUESTED" == "all" ]]; then
-    echo "DPC++ variant:       $DPCPP_VARIANT"
-    echo "  export QUANTOM_SYCL_VARIANT=$DPCPP_VARIANT"
+    fi
+    if [[ "$REQUESTED" != "acpp" ]]; then
+        install_dpcpp
+    fi
+    echo "Shared toolchains ready: $SHARED_ROOT"
+    exit 0
 fi
 
-echo
+if [[ "$SITE" != "aurora" ]]; then
+    if [[ "$REQUESTED" != "dpcpp" ]] && ! acpp_ready; then
+        echo "Shared AdaptiveCpp/LLVM not installed. Run $0 oregon install acpp." >&2
+        exit 2
+    fi
+    if [[ "$REQUESTED" != "acpp" ]] && ! dpcpp_ready; then
+        echo "Shared DPC++ not installed. Run $0 oregon install dpcpp." >&2
+        exit 2
+    fi
+fi
+
+if [[ "$REQUESTED" != "dpcpp" ]]; then build_acpp_backend; fi
+if [[ "$REQUESTED" != "acpp" ]]; then build_dpcpp_backend; fi
+
 echo "Available builds:"
 make list-sycl-builds

@@ -9,13 +9,13 @@ SITE="${SITE:?Set SITE to mercury, phoenix, odyssey, or aurora}"
 
 case "$SITE" in
     odyssey)
-        DEVICE=cuda; GPU_NAME="AMD MI300A"; TARGET=mi300a
+        DEVICE=cuda; GPU_NAME="AMD MI300A"; TARGET=mi300a; SYCL_BACKEND=hip
         ;;
     mercury|phoenix)
-        DEVICE=cuda; GPU_NAME="NVIDIA H200"; TARGET=h200
+        DEVICE=cuda; GPU_NAME="NVIDIA H200"; TARGET=h200; SYCL_BACKEND=cuda
         ;;
     aurora)
-        DEVICE=xpu; GPU_NAME="Intel PVC"; TARGET=pvc
+        DEVICE=xpu; GPU_NAME="Intel PVC"; TARGET=pvc; SYCL_BACKEND=level_zero
         export ZE_FLAT_DEVICE_HIERARCHY=FLAT
         export ZE_AFFINITY_MASK="${ZE_AFFINITY_MASK:-0}"
         ;;
@@ -165,6 +165,11 @@ run_benchmark() {
         export QUANTOM_SITE="$SITE"
         if [[ -n "$variant" ]]; then
             export QUANTOM_SYCL_VARIANT="$variant"
+            if [[ "$variant" == acpp-* ]]; then
+                export ACPP_VISIBILITY_MASK="$SYCL_BACKEND"
+            elif [[ "$variant" == dpcpp-* ]]; then
+                export ONEAPI_DEVICE_SELECTOR="$SYCL_BACKEND:gpu"
+            fi
         else
             unset QUANTOM_SYCL_VARIANT || true
         fi

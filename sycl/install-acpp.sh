@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-
+set -e
 
 usage() {
   cat >&2 <<'USAGE'
@@ -19,13 +19,11 @@ Environment overrides:
   ACPP_JOBS         parallel build jobs (default: all available cores)
   ACPP_BUILD_TYPE   CMake build type (default: Release)
   ACPP_CMAKE_ARGS   additional whitespace-separated CMake arguments
-  ACPP_CPU_ONLY     set to 1 to build only the OpenMP CPU runtime/backend;
-                    CUDA, ROCm, OpenCL, Level Zero, and Vulkan are forced off
   ACPP_GCC_INSTALL_DIR
                     GCC installation selected for Clang's host C/C++ runtime.
                     The cluster helper derives this from g++ on PATH.
-  CUDA_PATH         optional CUDA toolkit root passed to AdaptiveCpp
-  ROCM_PATH         optional ROCm root passed to AdaptiveCpp
+  CUDA_PATH         required CUDA toolkit root
+  ROCM_PATH         required ROCm toolkit root
   ACPP_EXPERIMENTAL_LLVM set to 1 to pass -DACPP_EXPERIMENTAL_LLVM=ON for LLVM >20
 USAGE
 }
@@ -45,7 +43,6 @@ LLVM_PREFIX="$2"
 REF="${3:-${ACPP_REF:-}}"
 JOBS="${ACPP_JOBS:-$(nproc)}"
 BUILD_TYPE="${ACPP_BUILD_TYPE:-Release}"
-CPU_ONLY="${ACPP_CPU_ONLY:-0}"
 WORK_ROOT="${ACPP_WORKDIR:-${TMPDIR:-/tmp}/quantom-adaptivecpp-${USER:-user}}"
 SOURCE="${ACPP_SOURCE_DIR:-}"
 BUILD="$WORK_ROOT/build"
@@ -53,7 +50,8 @@ BUILD="$WORK_ROOT/build"
 [[ -n "$PREFIX" ]] || { echo "install prefix must not be empty" >&2; exit 2; }
 [[ -n "$LLVM_PREFIX" ]] || { echo "LLVM prefix must not be empty" >&2; exit 2; }
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "ACPP_JOBS must be a positive integer" >&2; exit 2; }
-[[ "$CPU_ONLY" == "0" || "$CPU_ONLY" == "1" ]] || { echo "ACPP_CPU_ONLY must be 0 or 1" >&2; exit 2; }
+[[ -d "${CUDA_PATH:-}" ]] || { echo "CUDA_PATH must point to the CUDA toolkit" >&2; exit 2; }
+[[ -d "${ROCM_PATH:-}" ]] || { echo "ROCM_PATH must point to the ROCm toolkit" >&2; exit 2; }
 
 LLVM_CLANG="$LLVM_PREFIX/bin/clang"
 LLVM_CLANGXX="$LLVM_PREFIX/bin/clang++"
@@ -161,26 +159,17 @@ if [[ "${ACPP_EXPERIMENTAL_LLVM:-0}" == "1" ]]; then
   CMAKE_CMD+=(-DACPP_EXPERIMENTAL_LLVM=ON)
 fi
 
-if [[ "$CPU_ONLY" != "1" ]]; then
-  if [[ -n "${CUDA_PATH:-}" ]]; then
-    CMAKE_CMD+=("-DCUDA_TOOLKIT_ROOT_DIR=$CUDA_PATH" -DWITH_CUDA_BACKEND=ON)
-  fi
-  if [[ -n "${ROCM_PATH:-}" ]]; then
-    CMAKE_CMD+=("-DROCM_PATH=$ROCM_PATH" -DWITH_ROCM_BACKEND=ON)
-  fi
-fi
-
 CMAKE_CMD+=("${EXTRA_CMAKE[@]}")
-
-if [[ "$CPU_ONLY" == "1" ]]; then
-  CMAKE_CMD+=(
-    -DWITH_CUDA_BACKEND=OFF
-    -DWITH_ROCM_BACKEND=OFF
-    -DWITH_OPENCL_BACKEND=OFF
-    -DWITH_LEVEL_ZERO_BACKEND=OFF
-    -DWITH_VULKAN_BACKEND=OFF
-  )
-fi
+CMAKE_CMD+=(
+  "-DCUDA_TOOLKIT_ROOT_DIR=$CUDA_PATH"
+  "-DROCM_PATH=$ROCM_PATH"
+  -DWITH_ACCELERATED_CPU=ON
+  -DWITH_CUDA_BACKEND=ON
+  -DWITH_ROCM_BACKEND=ON
+  -DWITH_OPENCL_BACKEND=OFF
+  -DWITH_LEVEL_ZERO_BACKEND=OFF
+  -DWITH_VULKAN_BACKEND=OFF
+)
 
 printf 'Configuring AdaptiveCpp:'
 printf ' %q' "${CMAKE_CMD[@]}"
@@ -197,29 +186,19 @@ if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
   done
 fi
 
-if [[ "$CPU_ONLY" == "1" ]]; then
-  for backend in WITH_CUDA_BACKEND WITH_ROCM_BACKEND WITH_OPENCL_BACKEND WITH_LEVEL_ZERO_BACKEND WITH_VULKAN_BACKEND; do
-    value="$(sed -n "s/^${backend}:[^=]*=//p" "$BUILD/CMakeCache.txt" | tail -n 1)"
-    case "$value" in
-      ON|TRUE|1)
-        echo "ERROR: $backend is enabled in a CPU-only AdaptiveCpp build." >&2
-        exit 2
-        ;;
-    esac
-  done
-fi
+for backend in WITH_ACCELERATED_CPU WITH_CUDA_BACKEND WITH_ROCM_BACKEND; do
+  if ! grep -Eq "^${backend}:[^=]*=(ON|TRUE|1)$" "$BUILD/CMakeCache.txt"; then
+    echo "Required AdaptiveCpp feature is disabled: $backend" >&2
+    exit 2
+  fi
+done
 
 cmake --build "$BUILD" --target install --parallel "$JOBS"
 
-# AdaptiveCpp v25.10.0 has a host-only rootn implementation that Clang 20
-# rejects because T{y} performs narrowing from int to float/double. Keep this
-# compatibility fix local to CPU-only installs instead of modifying the shared
-# source cache used by accelerator toolchains.
-if [[ "$CPU_ONLY" == "1" ]]; then
-  HOST_BUILTINS="$PREFIX/include/AdaptiveCpp/hipSYCL/sycl/libkernel/host/builtins.hpp"
-  if [[ -f "$HOST_BUILTINS" ]] && grep -Fq 'std::pow(x, T{1}/T{y})' "$HOST_BUILTINS"; then
-    sed -i 's/std::pow(x, T{1}\/T{y})/std::pow(x, T{1}\/static_cast<T>(y))/g' "$HOST_BUILTINS"
-  fi
+# Fix narrowing in the installed host rootn builtin for Clang 20.
+HOST_BUILTINS="$PREFIX/include/AdaptiveCpp/hipSYCL/sycl/libkernel/host/builtins.hpp"
+if [[ -f "$HOST_BUILTINS" ]] && grep -Fq 'std::pow(x, T{1}/T{y})' "$HOST_BUILTINS"; then
+  sed -i 's/std::pow(x, T{1}\/T{y})/std::pow(x, T{1}\/static_cast<T>(y))/g' "$HOST_BUILTINS"
 fi
 
 ACPP="$PREFIX/bin/acpp"
@@ -234,7 +213,7 @@ adaptivecpp_ref=$REF
 adaptivecpp_commit=$COMMIT
 cuda_path=${CUDA_PATH:-}
 rocm_path=${ROCM_PATH:-}
-cpu_only=$CPU_ONLY
+targets=cpu,cuda,hip
 gcc_install_dir=${ACPP_GCC_INSTALL_DIR:-}
 INFO
 

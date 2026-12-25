@@ -3,11 +3,19 @@
 The SYCL core provides FP64 forward and reverse-mode kernels. PyTorch
 interoperability uses the native queue/stream and shared tensor allocations.
 
-Use the exact revisions in the repository's `toolchains.lock`:
+Use the exact revisions in the repository's `toolchains.lock`. Install the
+multi-target compilers once on an Oregon node with CUDA and ROCm accessible,
+after activating a site's Torch environment:
 
 ```bash
 bash scripts/pin-toolchains.sh
-bash sycl/setup-cluster-sycl.sh "$SITE" fetch all
+bash sycl/setup-cluster-sycl.sh oregon fetch all
+JOBS=32 bash sycl/setup-cluster-sycl.sh oregon install all
+```
+
+On each Oregon system, activate its Torch environment and build only LOITS:
+
+```bash
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
@@ -28,12 +36,13 @@ bash sycl/setup-cluster-sycl.sh aurora build dpcpp
 Libraries and metadata are in `sycl/build/<variant>/`. For example:
 
 ```bash
+export ACPP_VISIBILITY_MASK=cuda
 export QUANTOM_SYCL_VARIANT=acpp-mercury-h200
 make test-sycl
 ```
 
 Fetch and build are separate so toolchain compilation can run offline.
-The repository-local toolchain directory can be relocated using
-`TOOLCHAIN_ROOT` for the compute allocation's scratch filesystem.
+The shared installations are in `.toolchains/oregon/`. If setting
+`TOOLCHAIN_ROOT`, use the same absolute shared path on all Oregon systems.
 Compiler builds can resume within the same pinned configuration.
 See the top-level [README](../README.md) for module and environment setup.

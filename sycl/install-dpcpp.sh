@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-
+set -e
 
 usage() {
   cat >&2 <<'USAGE'
@@ -123,7 +123,7 @@ CONFIGURE_CMD=(
 
 (( WANT_CPU )) && CONFIGURE_CMD+=(--native_cpu)
 (( WANT_CUDA )) && CONFIGURE_CMD+=(--cuda)
-(( WANT_HIP )) && CONFIGURE_CMD+=(--hip)
+(( WANT_HIP )) && CONFIGURE_CMD+=(--hip --hip-platform AMD)
 
 # XPU/Level Zero uses the normal SPIR-capable DPC++ build; no special
 # configure.py flag is required. The Level Zero implementation remains a
@@ -139,7 +139,8 @@ CONFIGURE_CMD+=("${EXTRA_CONFIGURE[@]}")
 printf 'Configuring DPC++:'
 printf ' %q' "${CONFIGURE_CMD[@]}"
 printf '\n'
-CC="$CC_BIN" CXX="$CXX_BIN" "${CONFIGURE_CMD[@]}"
+configure_status=0
+CC="$CC_BIN" CXX="$CXX_BIN" "${CONFIGURE_CMD[@]}" || configure_status=$?
 
 repair_cuda_cupti() {
   local cache="$BUILD/CMakeCache.txt"
@@ -198,6 +199,11 @@ repair_cuda_cupti() {
 
 if (( WANT_CUDA )) && [[ -n "${CUDA_PATH:-}" ]]; then
   repair_cuda_cupti
+  if (( configure_status != 0 )); then
+    CC="$CC_BIN" CXX="$CXX_BIN" "${CONFIGURE_CMD[@]}"
+  fi
+elif (( configure_status != 0 )); then
+  exit "$configure_status"
 fi
 
 COMPILE_CMD=(

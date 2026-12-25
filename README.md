@@ -32,6 +32,25 @@ Each environment records its package manifests. To reproduce an installation,
 supply its `CONDA_LOCK` and `PIP_LOCK` to the main installer in a new
 checkout.
 
+### Shared Oregon SYCL toolchains (once)
+
+After creating and activating any site's Torch environment below, build the
+shared compilers on an Oregon node with access to both CUDA and ROCm:
+
+```bash
+bash sycl/setup-cluster-sycl.sh oregon fetch all
+JOBS=32 bash sycl/setup-cluster-sycl.sh oregon install all
+```
+
+The install step loads GCC, CUDA 12.9 and ROCm 7.2.4 and builds LLVM,
+AdaptiveCpp and DPC++ with CPU, NVIDIA and AMD targets. If the module system
+cannot load both GPU SDKs together, load the host modules and supply their
+absolute toolkit paths with `SKIP_SITE_MODULES=1 CUDA_PATH=... ROCM_PATH=...`.
+Use the same absolute `.toolchains/oregon/` directory (or shared
+`TOOLCHAIN_ROOT`) on all Oregon systems. Each site's `build` step below
+compiles only LOITS and its PyTorch bindings against these compilers.
+The build does not install missing toolchains.
+
 ### CPU: Instinct or Pinwheel
 
 ```bash
@@ -43,7 +62,6 @@ bash scripts/install-env.sh "$SITE" jax
 bash triton_backend/install-cpu.sh "$SITE"
 
 micromamba activate "$PWD/.envs/$SITE/torch"
-bash sycl/setup-cluster-sycl.sh "$SITE" fetch all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
@@ -60,7 +78,6 @@ bash scripts/install-env.sh "$SITE" torch
 bash scripts/install-env.sh "$SITE" jax
 
 micromamba activate "$PWD/.envs/$SITE/torch"
-bash sycl/setup-cluster-sycl.sh "$SITE" fetch all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
@@ -76,7 +93,6 @@ bash scripts/install-env.sh "$SITE" torch
 bash scripts/install-env.sh "$SITE" jax
 
 micromamba activate "$PWD/.envs/$SITE/torch"
-bash sycl/setup-cluster-sycl.sh "$SITE" fetch all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
@@ -107,8 +123,8 @@ CPU in the main Torch environment:
 ```bash
 make build-cpp build-openmp
 make test-pytorch test-cpp test-openmp test-rng
-QUANTOM_SYCL_VARIANT="acpp-$SITE-cpu" make test-sycl
-QUANTOM_SYCL_VARIANT="dpcpp-$SITE-cpu" make test-sycl
+ACPP_VISIBILITY_MASK=omp QUANTOM_SYCL_VARIANT="acpp-$SITE-cpu" make test-sycl
+ONEAPI_DEVICE_SELECTOR=native_cpu:cpu QUANTOM_SYCL_VARIANT="dpcpp-$SITE-cpu" make test-sycl
 micromamba run -p "$PWD/.envs/$SITE/jax" python -m pytest -q tests/test_jax_loits.py
 micromamba run -p "$PWD/.envs/$SITE/triton-cpu" bash -c 'export TRITON_HOME="$CONDA_PREFIX/.triton" TRITON_CACHE_DIR="$CONDA_PREFIX/.triton/cache" TRITON_DEFAULT_BACKEND=cpu; make test-triton-cpu'
 ```
@@ -116,9 +132,10 @@ micromamba run -p "$PWD/.envs/$SITE/triton-cpu" bash -c 'export TRITON_HOME="$CO
 GPU in the site's Torch environment:
 
 ```bash
-export TARGET=h200  # mi300a on Odyssey; pvc on Aurora
-QUANTOM_SYCL_VARIANT="dpcpp-$SITE-$TARGET" make test-sycl
-QUANTOM_SYCL_VARIANT="acpp-$SITE-$TARGET" make test-sycl  # except Aurora
+export TARGET=h200       # mi300a on Odyssey; pvc on Aurora
+export SYCL_BACKEND=cuda # hip on Odyssey; level_zero on Aurora
+ONEAPI_DEVICE_SELECTOR="$SYCL_BACKEND:gpu" QUANTOM_SYCL_VARIANT="dpcpp-$SITE-$TARGET" make test-sycl
+ACPP_VISIBILITY_MASK="$SYCL_BACKEND" QUANTOM_SYCL_VARIANT="acpp-$SITE-$TARGET" make test-sycl  # except Aurora
 make test-triton
 micromamba run -p "$PWD/.envs/$SITE/jax" python -c 'import jax; print(jax.devices())'
 ```
