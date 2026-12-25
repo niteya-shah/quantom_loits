@@ -275,6 +275,7 @@ llvm_ready() {
 acpp_ready() {
     llvm_ready && [[ -x "$ACPP_PREFIX/bin/acpp" && -f "$ACPP_PREFIX/quantom-acpp-info.txt" ]] &&
         grep -Fxq "llvm_profile=conda-minimal-v2" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
+        grep -Fxq "runtime_profile=conda-libomp-rpath-v1" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
         grep -Fxq "adaptivecpp_commit=$ACPP_REF" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
         grep -Fxq "llvm_prefix=$LLVM_PREFIX" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
         grep -Fxq "target=$GPU_BACKEND" "$ACPP_PREFIX/quantom-acpp-info.txt"

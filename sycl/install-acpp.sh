@@ -134,8 +134,12 @@ fi
 
 # AdaptiveCpp is built
 # by, and linked against, the same controlled LLVM installation.
+LIBOMP="$(find "$LLVM_PREFIX/lib" -name libomp.so -print -quit)"
+[[ -f "$LIBOMP" ]] || { echo "LLVM libomp.so not found under $LLVM_PREFIX/lib" >&2; exit 2; }
+LLVM_OMP_DIR="$(dirname "$LIBOMP")"
+
 export PATH="$LLVM_PREFIX/bin:$PATH"
-export LD_LIBRARY_PATH="$LLVM_PREFIX/lib:$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$LLVM_OMP_DIR:$LLVM_PREFIX/lib:$CONDA_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" && ! -d "$ACPP_GCC_INSTALL_DIR" ]]; then
   echo "ACPP_GCC_INSTALL_DIR does not exist: $ACPP_GCC_INSTALL_DIR" >&2
@@ -165,7 +169,7 @@ if [[ -n "${ACPP_GCC_SYSROOT:-}" ]]; then
   GCC_DRIVER_FLAG+=" --sysroot=$ACPP_GCC_SYSROOT"
 fi
 COMPILE_FLAGS="$GCC_DRIVER_FLAG -isystem \"$CONDA_PREFIX/include\""
-LINK_FLAGS="$GCC_DRIVER_FLAG -L\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$CONDA_PREFIX/lib\" -Wl,-rpath-link,\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$LLVM_PREFIX/lib\" -Wl,-rpath-link,\"$LLVM_PREFIX/lib\""
+LINK_FLAGS="$GCC_DRIVER_FLAG -L\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$CONDA_PREFIX/lib\" -Wl,-rpath-link,\"$CONDA_PREFIX/lib\" -Wl,-rpath,\"$LLVM_PREFIX/lib\" -Wl,-rpath-link,\"$LLVM_PREFIX/lib\" -L\"$LLVM_OMP_DIR\" -Wl,-rpath,\"$LLVM_OMP_DIR\" -Wl,-rpath-link,\"$LLVM_OMP_DIR\""
 CMAKE_CMD+=(
   "-DCMAKE_C_FLAGS=$COMPILE_FLAGS"
   "-DCMAKE_CXX_FLAGS=$COMPILE_FLAGS"
@@ -242,6 +246,20 @@ done
 
 cmake --build "$BUILD" --target install --parallel "$JOBS"
 
+OMP_BACKEND="$(find "$PREFIX/lib" -name librt-backend-omp.so -print -quit)"
+[[ -f "$OMP_BACKEND" ]] || { echo "AdaptiveCpp OpenMP backend not found." >&2; exit 2; }
+OMP_DEPENDENCIES="$(env -u LD_LIBRARY_PATH -u LD_PRELOAD ldd "$OMP_BACKEND")"
+if grep -q 'not found' <<< "$OMP_DEPENDENCIES"; then
+  echo "Unresolved AdaptiveCpp OpenMP backend dependencies:" >&2
+  echo "$OMP_DEPENDENCIES" >&2
+  exit 2
+fi
+LOADED_LIBOMP="$(awk '$1 ~ /^libomp[.]so([.]|$)/ && $2 == "=>" {print $3; exit}' <<< "$OMP_DEPENDENCIES")"
+if [[ -z "$LOADED_LIBOMP" || ! "$LOADED_LIBOMP" -ef "$LIBOMP" ]]; then
+  echo "AdaptiveCpp OpenMP backend does not resolve the pinned LLVM libomp: $LOADED_LIBOMP" >&2
+  exit 2
+fi
+
 # Fix narrowing in the installed host rootn builtin for Clang 20.
 HOST_BUILTINS="$PREFIX/include/AdaptiveCpp/hipSYCL/sycl/libkernel/host/builtins.hpp"
 if [[ -f "$HOST_BUILTINS" ]] && grep -Fq 'std::pow(x, T{1}/T{y})' "$HOST_BUILTINS"; then
@@ -256,7 +274,9 @@ fi
 
 cat > "$PREFIX/quantom-acpp-info.txt" <<INFO
 llvm_profile=conda-minimal-v2
+runtime_profile=conda-libomp-rpath-v1
 llvm_prefix=$LLVM_PREFIX
+libomp=$LIBOMP
 adaptivecpp_ref=$REF
 adaptivecpp_commit=$COMMIT
 cuda_path=${CUDA_PATH:-}
