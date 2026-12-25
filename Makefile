@@ -128,8 +128,8 @@ test-triton:
 	$(PYTHON) -m pytest -q tests/test_triton_loits.py
 
 test-triton-cpu:
-	TRITON_DEFAULT_BACKEND=cpu $(PYTHON) -c 'from triton.backends import backends; assert "cpu" in backends, "Triton CPU is not installed"'
-	TRITON_DEFAULT_BACKEND=cpu QUANTOM_TRITON_TEST_DEVICE=cpu $(PYTHON) -m pytest -q tests/test_triton_loits.py
+	bash triton_backend/run-cpu.sh $(PYTHON) -c 'from triton.backends import backends; assert "cpu" in backends, "Triton CPU is not installed"'
+	QUANTOM_TRITON_TEST_DEVICE=cpu bash triton_backend/run-cpu.sh $(PYTHON) -m pytest -q tests/test_triton_loits.py
 
 test-rng:
 	$(PYTHON) -m pytest -q tests/test_native_rng.py

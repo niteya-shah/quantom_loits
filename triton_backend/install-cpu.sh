@@ -59,11 +59,11 @@ export TRITON_APPEND_CMAKE_ARGS="\
 -DZLIB_LIBRARY=$CONDA_PREFIX/lib/libz.so \
 -DCMAKE_PROJECT_INCLUDE=$ZLIB_CMAKE"
 
-python -m pip install -e . --no-build-isolation
+bash "$ROOT/triton_backend/run-cpu.sh" python -m pip install -e . --no-build-isolation
 
 git rev-parse HEAD > "$CONDA_PREFIX/triton-cpu-commit.txt"
 micromamba list --explicit > "$CONDA_PREFIX/triton-cpu-conda-lock.txt"
 python -m pip freeze > "$CONDA_PREFIX/triton-cpu-pip-freeze.txt"
 python -m pip check
 
-python -c 'import triton; assert triton.runtime.driver.active.get_current_target().backend == "cpu"'
+bash "$ROOT/triton_backend/run-cpu.sh" python -c 'import triton; assert triton.runtime.driver.active.get_current_target().backend == "cpu"'

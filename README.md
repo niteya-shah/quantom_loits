@@ -138,7 +138,7 @@ make test-pytorch test-cpp test-openmp test-rng
 ACPP_VISIBILITY_MASK=omp QUANTOM_SYCL_VARIANT="acpp-$SITE-cpu" make test-sycl
 ONEAPI_DEVICE_SELECTOR=native_cpu:cpu QUANTOM_SYCL_VARIANT="dpcpp-$SITE-cpu" make test-sycl
 micromamba run -p "$PWD/.envs/$SITE/jax" python -m pytest -q tests/test_jax_loits.py
-micromamba run -p "$PWD/.envs/$SITE/triton-cpu" bash -c 'export TRITON_HOME="$CONDA_PREFIX/.triton" TRITON_CACHE_DIR="$CONDA_PREFIX/.triton/cache" TRITON_DEFAULT_BACKEND=cpu; make test-triton-cpu'
+micromamba run -p "$PWD/.envs/$SITE/triton-cpu" make test-triton-cpu
 ```
 
 GPU in the site's Torch environment:

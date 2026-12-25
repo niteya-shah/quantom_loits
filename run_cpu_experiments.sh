@@ -239,9 +239,8 @@ run_benchmark() {
     local flags=()
     local runner=(python benchmark_training.py --backend "$backend")
     if [[ "$backend" == "triton" ]]; then
-        runner=(micromamba run -p "$TRITON_CPU_ENV" bash -c
-            'export TRITON_HOME="$CONDA_PREFIX/.triton" TRITON_CACHE_DIR="$CONDA_PREFIX/.triton/cache" TRITON_DEFAULT_BACKEND=cpu; exec python "$@"'
-            _ benchmark_training.py --backend triton)
+        runner=(micromamba run -p "$TRITON_CPU_ENV" bash "$ROOT/triton_backend/run-cpu.sh"
+            python benchmark_training.py --backend triton)
     elif [[ "$backend" == "jax" ]]; then
         runner=(micromamba run -p "$JAX_ENV" python benchmark_training.py --backend jax)
     fi
