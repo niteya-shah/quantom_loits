@@ -143,7 +143,11 @@ if (( WANT_CUDA )); then device_scopes+=(RUNTIMES_nvptx64-nvidia-cuda); fi
 if (( WANT_HIP )); then device_scopes+=(RUNTIMES_amdgcn-amd-amdhsa-llvm); fi
 for scope in "${device_scopes[@]}"; do
   for kind in C CXX ASM EXE_LINKER SHARED_LINKER MODULE_LINKER STATIC_LINKER; do
-    CONFIGURE_CMD+=("-D${scope}_CMAKE_${kind}_FLAGS:STRING=")
+    flags=
+    if [[ "$scope" == BUILTINS_spirv64-unknown-unknown && ( "$kind" == C || "$kind" == CXX ) ]]; then
+      flags=-flto
+    fi
+    CONFIGURE_CMD+=("-D${scope}_CMAKE_${kind}_FLAGS:STRING=$flags")
   done
 done
 
@@ -217,18 +221,43 @@ elif (( configure_status != 0 )); then
   exit "$configure_status"
 fi
 
-# The explicit device cache options reset previously configured runtimes.
-# Prevent fresh external projects from importing host-only activation flags.
+# Prevent external projects from importing host-only activation flags.
 BUILD_ENV=(env -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u ASMFLAGS -u LDFLAGS
            -u CPATH -u C_INCLUDE_PATH -u CPLUS_INCLUDE_PATH -u LIBRARY_PATH
            "CC=$CC_BIN" "CXX=$CXX_BIN")
+
+DEVICE_PROFILE=conda-device-flags-v2
+DEVICE_PROFILE_FILE="$BUILD/runtimes/quantom-device-profile.txt"
+if [[ ! -f "$DEVICE_PROFILE_FILE" ]] || ! grep -Fxq "$DEVICE_PROFILE" "$DEVICE_PROFILE_FILE"; then
+  # Earlier configurations may have cached failed compiler feature probes.
+  for scope in "${device_scopes[@]}"; do
+    target="${scope%%_*}-${scope#*_}"
+    target="${target,,}"
+    if [[ -d "$BUILD/runtimes/$target-bins" || -d "$BUILD/runtimes/$target-stamps" ]]; then
+      "${BUILD_ENV[@]}" cmake --build "$BUILD" --target "$target-clear"
+    fi
+  done
+  mkdir -p "$BUILD/runtimes"
+  printf '%s\n' "$DEVICE_PROFILE" > "$DEVICE_PROFILE_FILE"
+fi
+
 "${BUILD_ENV[@]}" cmake --build "$BUILD" \
   --target builtins-spirv64-unknown-unknown-configure --parallel "$JOBS"
 BUILTINS_CACHE="$BUILD/runtimes/builtins-spirv64-unknown-unknown-bins/CMakeCache.txt"
-if ! grep -Fxq 'CMAKE_C_FLAGS:STRING=' "$BUILTINS_CACHE"; then
-  echo "SPIR-V builtins retained host C compiler flags: $BUILTINS_CACHE" >&2
+if ! grep -Fxq 'CMAKE_C_FLAGS:STRING=-flto' "$BUILTINS_CACHE"; then
+  echo "SPIR-V builtins must use LLVM bitcode: $BUILTINS_CACHE" >&2
   exit 2
 fi
+
+"${BUILD_ENV[@]}" cmake --build "$BUILD" \
+  --target builtins-spirv64-unknown-unknown --parallel "$JOBS"
+RESOURCE_DIR="$("$BUILD/bin/clang" -print-resource-dir)"
+BUILTINS_BC="$RESOURCE_DIR/lib/spirv64-unknown-unknown/libclang_rt.builtins.bc"
+if [[ ! -s "$BUILTINS_BC" ]]; then
+  echo "Missing SPIR-V builtins bitcode: $BUILTINS_BC" >&2
+  exit 2
+fi
+"$BUILD/bin/llvm-link" "$BUILTINS_BC" -o /dev/null
 
 COMPILE_CMD=(
   python "$SOURCE/buildbot/compile.py"
@@ -250,7 +279,7 @@ if ! compgen -G "$BUILD/lib/libsycl.so*" >/dev/null; then
 fi
 
 cat > "$BUILD/quantom-dpcpp-info.txt" <<INFO
-build_profile=conda-device-flags-v1
+build_profile=$DEVICE_PROFILE
 ref=${REF:-sycl}
 commit=$COMMIT
 targets=$TARGET_SPEC

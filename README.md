@@ -54,7 +54,8 @@ HIP) under `.toolchains/oregon/conda/<backend>/`, using only the relevant
 SDK from the active Torch environment.
 Instinct and Pinwheel share CPU toolchains; Mercury and Phoenix share CUDA
 toolchains. DPC++ keeps Conda host compiler flags separate from its SPIR-V and
-GPU runtime builds. Use the same absolute shared `TOOLCHAIN_ROOT` on each system.
+GPU runtime builds, and validates the SPIR-V builtins bitcode before deploying
+the toolchain. Use the same absolute shared `TOOLCHAIN_ROOT` on each system.
 The `install` step reuses completed toolchains, and `build` compiles only
 LOITS and its PyTorch bindings. Source downloads are unchanged. Conda builds
 use a new prefix to avoid mixing build caches from different host compilers.

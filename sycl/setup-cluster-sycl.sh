@@ -255,7 +255,7 @@ acpp_ready() {
 dpcpp_ready() {
     [[ -x "$DPCPP_PREFIX/bin/clang++" && -d "$DPCPP_PREFIX/lib" &&
        -f "$DPCPP_PREFIX/quantom-dpcpp-info.txt" ]] &&
-        grep -Fxq "build_profile=conda-device-flags-v1" "$DPCPP_PREFIX/quantom-dpcpp-info.txt" &&
+        grep -Fxq "build_profile=conda-device-flags-v2" "$DPCPP_PREFIX/quantom-dpcpp-info.txt" &&
         grep -Fxq "commit=$DPCPP_REF" "$DPCPP_PREFIX/quantom-dpcpp-info.txt" &&
         grep -Fxq "targets=$DPCPP_TARGETS" "$DPCPP_PREFIX/quantom-dpcpp-info.txt"
 }
