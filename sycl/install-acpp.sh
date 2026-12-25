@@ -172,7 +172,6 @@ fi
 
 CMAKE_CMD+=("${EXTRA_CMAKE[@]}")
 CMAKE_CMD+=(
-  -DWITH_ACCELERATED_CPU=ON
   "-DWITH_CUDA_BACKEND=$CUDA_ENABLED"
   "-DWITH_ROCM_BACKEND=$HIP_ENABLED"
   -DWITH_OPENCL_BACKEND=OFF
@@ -197,7 +196,7 @@ if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
   done
 fi
 
-for setting in "WITH_ACCELERATED_CPU=ON" "WITH_CUDA_BACKEND=$CUDA_ENABLED" "WITH_ROCM_BACKEND=$HIP_ENABLED"; do
+for setting in "WITH_CUDA_BACKEND=$CUDA_ENABLED" "WITH_ROCM_BACKEND=$HIP_ENABLED"; do
   name="${setting%%=*}"
   enabled="${setting#*=}"
   value="$(sed -n "s/^${name}:[^=]*=//p" "$BUILD/CMakeCache.txt" | tail -n 1)"
