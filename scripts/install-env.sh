@@ -49,7 +49,12 @@ if [[ "$KIND" == "torch" ]]; then
     case "$TARGET" in
         cuda)
             channels=(-c nvidia/label/cuda-12.9.0 -c conda-forge)
-            packages+=(cuda-toolkit=12.9.0)
+            packages+=(
+                cuda-nvcc=12.9.41 cuda-cudart-dev=12.9.37
+                cuda-driver-dev_linux-64=12.9.37
+                cuda-cupti-dev=12.9.19 cuda-nvrtc-dev=12.9.41
+                cuda-nvtx=12.9.19
+            )
             ;;
         hip)
             packages+=(hipcc=7.2.4 hip-devel=7.2.4 hip-runtime-amd=7.2.4
