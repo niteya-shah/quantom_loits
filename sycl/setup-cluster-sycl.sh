@@ -12,17 +12,20 @@ load_modules() {
         module load frameworks
         return
     fi
-    modules_host
+    modules_host || {
+        echo "Host module loading failed; load the modules manually and use SKIP_SITE_MODULES=1." >&2
+        exit 2
+    }
     case "$SITE" in
-        oregon) module load cuda/12.9 rocm/7.2.4 ;;
         mercury|phoenix) module load cuda/12.9 ;;
         odyssey) module load rocm/7.2.4 ;;
     esac
 }
 
 usage() {
-    echo "usage: $0 oregon <fetch|install> [all|acpp|dpcpp]" >&2
-    echo "       $0 <instinct|pinwheel|mercury|phoenix|odyssey|aurora> build [all|acpp|dpcpp]" >&2
+    echo "usage: $0 oregon fetch [all|acpp|dpcpp]" >&2
+    echo "       $0 <instinct|pinwheel|mercury|phoenix|odyssey> <install|build> [all|acpp|dpcpp]" >&2
+    echo "       $0 aurora build dpcpp" >&2
 }
 
 [[ $# -ge 2 && $# -le 3 ]] || {
@@ -35,7 +38,7 @@ ACTION="$2"
 REQUESTED="${3:-all}"
 
 case "$SITE:$ACTION" in
-    oregon:fetch|oregon:install|instinct:build|pinwheel:build|mercury:build|phoenix:build|odyssey:build|aurora:build) ;;
+    oregon:fetch|instinct:install|pinwheel:install|mercury:install|phoenix:install|odyssey:install|instinct:build|pinwheel:build|mercury:build|phoenix:build|odyssey:build|aurora:build) ;;
     *) usage; exit 2 ;;
 esac
 
@@ -49,7 +52,6 @@ case "$REQUESTED" in
 esac
 
 LLVM_TARGETS=cpu,cuda,hip
-DPCPP_TARGETS=cpu,cuda,hip
 
 case "$SITE" in
     oregon)
@@ -101,6 +103,8 @@ case "$SITE" in
         ;;
 esac
 
+DPCPP_TARGETS="$GPU_BACKEND"
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
@@ -133,12 +137,12 @@ SHARED_ROOT="$TOOLCHAIN_ROOT/oregon"
 mkdir -p "$SHARED_ROOT"
 
 LLVM_PREFIX="$SHARED_ROOT/llvm-$LLVM_REF"
-ACPP_PREFIX="$SHARED_ROOT/adaptivecpp-$ACPP_REF-llvm-$LLVM_REF"
-DPCPP_PREFIX="$SHARED_ROOT/dpcpp-$DPCPP_REF"
+ACPP_PREFIX="$SHARED_ROOT/$GPU_BACKEND/adaptivecpp-$ACPP_REF-llvm-$LLVM_REF"
+DPCPP_PREFIX="$SHARED_ROOT/$GPU_BACKEND/dpcpp-$DPCPP_REF"
 
 export LLVM_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/llvm-$LLVM_REF"
-export ACPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/acpp-$ACPP_REF-llvm-$LLVM_REF"
-export DPCPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/dpcpp-$DPCPP_REF"
+export ACPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/$GPU_BACKEND/acpp-$ACPP_REF-llvm-$LLVM_REF"
+export DPCPP_WORKDIR="$TOOLCHAIN_WORK_ROOT/oregon/$GPU_BACKEND/dpcpp-$DPCPP_REF"
 
 export LLVM_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/llvm-$LLVM_REF"
 export ACPP_SOURCE_DIR="$TOOLCHAIN_SOURCE_ROOT/adaptivecpp-$ACPP_REF"
@@ -185,7 +189,7 @@ configure_host_gcc() {
 }
 
 resolve_vendor_paths() {
-    if [[ "$GPU_BACKEND" == "cuda" || "$SITE" == "oregon" ]]; then
+    if [[ "$GPU_BACKEND" == "cuda" ]]; then
         if [[ -z "${CUDA_PATH:-}" ]]; then
             if [[ -n "${CUDA_HOME:-}" ]]; then
                 export CUDA_PATH="$CUDA_HOME"
@@ -200,7 +204,7 @@ resolve_vendor_paths() {
             exit 2
         }
     fi
-    if [[ "$GPU_BACKEND" == "hip" || "$SITE" == "oregon" ]]; then
+    if [[ "$GPU_BACKEND" == "hip" ]]; then
         if [[ -z "${ROCM_PATH:-}" ]]; then
             if [[ -n "${ROCM_HOME:-}" ]]; then
                 export ROCM_PATH="$ROCM_HOME"
@@ -286,7 +290,7 @@ acpp_ready() {
     llvm_ready && [[ -x "$ACPP_PREFIX/bin/acpp" && -f "$ACPP_PREFIX/quantom-acpp-info.txt" ]] &&
         grep -Fxq "adaptivecpp_commit=$ACPP_REF" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
         grep -Fxq "llvm_prefix=$LLVM_PREFIX" "$ACPP_PREFIX/quantom-acpp-info.txt" &&
-        grep -Fxq "targets=cpu,cuda,hip" "$ACPP_PREFIX/quantom-acpp-info.txt"
+        grep -Fxq "target=$GPU_BACKEND" "$ACPP_PREFIX/quantom-acpp-info.txt"
 }
 
 dpcpp_ready() {
@@ -312,7 +316,7 @@ install_acpp() {
         return
     fi
     require_source "$ACPP_SOURCE_DIR" "$ACPP_REF"
-    ACPP_REF="$ACPP_REF" ACPP_JOBS="$JOBS" ./sycl/install-acpp.sh "$ACPP_PREFIX" "$LLVM_PREFIX" "$ACPP_REF"
+    ACPP_REF="$ACPP_REF" ACPP_JOBS="$JOBS" ./sycl/install-acpp.sh "$ACPP_PREFIX" "$LLVM_PREFIX" "$GPU_BACKEND" "$ACPP_REF"
     acpp_ready
 }
 
@@ -365,7 +369,7 @@ if [[ "$ACTION" == "fetch" ]]; then
     print_config
     if [[ "$REQUESTED" != "dpcpp" ]]; then fetch_acpp_sources; fi
     if [[ "$REQUESTED" != "acpp" ]]; then fetch_dpcpp_source; fi
-    echo "Source download complete. Run $0 oregon install $REQUESTED."
+    echo "Source download complete. Run $0 <site> install $REQUESTED on each target."
     exit 0
 fi
 
@@ -387,17 +391,17 @@ if [[ "$ACTION" == "install" ]]; then
     if [[ "$REQUESTED" != "acpp" ]]; then
         install_dpcpp
     fi
-    echo "Shared toolchains ready: $SHARED_ROOT"
+    echo "Shared $GPU_BACKEND toolchains ready: $SHARED_ROOT/$GPU_BACKEND"
     exit 0
 fi
 
 if [[ "$SITE" != "aurora" ]]; then
     if [[ "$REQUESTED" != "dpcpp" ]] && ! acpp_ready; then
-        echo "Shared AdaptiveCpp/LLVM not installed. Run $0 oregon install acpp." >&2
+        echo "Shared AdaptiveCpp/LLVM not installed. Run $0 $SITE install acpp." >&2
         exit 2
     fi
     if [[ "$REQUESTED" != "acpp" ]] && ! dpcpp_ready; then
-        echo "Shared DPC++ not installed. Run $0 oregon install dpcpp." >&2
+        echo "Shared DPC++ not installed. Run $0 $SITE install dpcpp." >&2
         exit 2
     fi
 fi

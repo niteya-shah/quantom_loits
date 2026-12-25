@@ -32,24 +32,22 @@ Each environment records its package manifests. To reproduce an installation,
 supply its `CONDA_LOCK` and `PIP_LOCK` to the main installer in a new
 checkout.
 
-### Shared Oregon SYCL toolchains (once)
+### Shared Oregon SYCL sources and compiler installations
 
-After creating and activating any site's Torch environment below, build the
-shared compilers on an Oregon node with access to both CUDA and ROCm:
+Fetch pinned sources once:
 
 ```bash
 bash sycl/setup-cluster-sycl.sh oregon fetch all
-JOBS=32 bash sycl/setup-cluster-sycl.sh oregon install all
 ```
 
-The install step loads GCC, CUDA 12.9 and ROCm 7.2.4 and builds LLVM,
-AdaptiveCpp and DPC++ with CPU, NVIDIA and AMD targets. If the module system
-cannot load both GPU SDKs together, load the host modules and supply their
-absolute toolkit paths with `SKIP_SITE_MODULES=1 CUDA_PATH=... ROCM_PATH=...`.
-Use the same absolute `.toolchains/oregon/` directory (or shared
-`TOOLCHAIN_ROOT`) on all Oregon systems. Each site's `build` step below
-compiles only LOITS and its PyTorch bindings against these compilers.
-The build does not install missing toolchains.
+LLVM is built once with CPU, NVPTX and AMDGPU targets, without requiring
+CUDA or ROCm. AdaptiveCpp and DPC++ are built once per backend (CPU, CUDA,
+HIP) under `.toolchains/oregon/<backend>/`, using only the relevant SDK.
+Instinct and Pinwheel share CPU toolchains; Mercury and Phoenix share CUDA
+toolchains. Use the same absolute shared `TOOLCHAIN_ROOT` on each system.
+The `install` step reuses completed toolchains, and `build` compiles only
+LOITS and its PyTorch bindings. If loading site modules manually, run
+the setup commands with `SKIP_SITE_MODULES=1`.
 
 ### CPU: Instinct or Pinwheel
 
@@ -62,6 +60,7 @@ bash scripts/install-env.sh "$SITE" jax
 bash triton_backend/install-cpu.sh "$SITE"
 
 micromamba activate "$PWD/.envs/$SITE/torch"
+JOBS=32 bash sycl/setup-cluster-sycl.sh "$SITE" install all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
@@ -78,6 +77,7 @@ bash scripts/install-env.sh "$SITE" torch
 bash scripts/install-env.sh "$SITE" jax
 
 micromamba activate "$PWD/.envs/$SITE/torch"
+JOBS=32 bash sycl/setup-cluster-sycl.sh "$SITE" install all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
@@ -93,6 +93,7 @@ bash scripts/install-env.sh "$SITE" torch
 bash scripts/install-env.sh "$SITE" jax
 
 micromamba activate "$PWD/.envs/$SITE/torch"
+JOBS=32 bash sycl/setup-cluster-sycl.sh "$SITE" install all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 

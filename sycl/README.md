@@ -3,21 +3,23 @@
 The SYCL core provides FP64 forward and reverse-mode kernels. PyTorch
 interoperability uses the native queue/stream and shared tensor allocations.
 
-Use the exact revisions in the repository's `toolchains.lock`. Install the
-multi-target compilers once on an Oregon node with CUDA and ROCm accessible,
-after activating a site's Torch environment:
+Fetch the pinned sources once:
 
 ```bash
 bash scripts/pin-toolchains.sh
 bash sycl/setup-cluster-sycl.sh oregon fetch all
-JOBS=32 bash sycl/setup-cluster-sycl.sh oregon install all
 ```
 
-On each Oregon system, activate its Torch environment and build only LOITS:
+On each Oregon system, activate its Torch environment, install the shared
+toolchains for its backend, and build LOITS:
 
 ```bash
+JOBS=32 bash sycl/setup-cluster-sycl.sh "$SITE" install all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
+
+LLVM is shared across all Oregon hosts. AdaptiveCpp and DPC++ are shared
+within each backend (CPU, CUDA, HIP); CPU installations do not require GPU SDKs.
 
 Use the site DPC++ compiler on Aurora:
 

@@ -3,14 +3,13 @@ set -e
 
 usage() {
   cat >&2 <<'USAGE'
-usage: install-acpp.sh <install-prefix> <llvm-prefix> [git-ref]
+usage: install-acpp.sh <install-prefix> <llvm-prefix> <cpu|cuda|hip> [git-ref]
 
 Build and install AdaptiveCpp against an explicit LLVM installation.
 QuantOm uses an explicit LLVM installation rather than a system LLVM.
 
 Examples:
-  ./sycl/install-acpp.sh /shared/toolchains/adaptivecpp /shared/toolchains/llvm-20.1.8
-  ./sycl/install-acpp.sh /shared/toolchains/adaptivecpp /shared/toolchains/llvm-20.1.8 <tag-or-commit>
+  ./sycl/install-acpp.sh /shared/toolchains/adaptivecpp /shared/toolchains/llvm-20.1.8 cpu <commit>
 
 Environment overrides:
   ACPP_REF          git ref if the third positional argument is omitted
@@ -22,8 +21,8 @@ Environment overrides:
   ACPP_GCC_INSTALL_DIR
                     GCC installation selected for Clang's host C/C++ runtime.
                     The cluster helper derives this from g++ on PATH.
-  CUDA_PATH         required CUDA toolkit root
-  ROCM_PATH         required ROCm toolkit root
+  CUDA_PATH         CUDA toolkit root (cuda only)
+  ROCM_PATH         ROCm toolkit root (hip only)
   ACPP_EXPERIMENTAL_LLVM set to 1 to pass -DACPP_EXPERIMENTAL_LLVM=ON for LLVM >20
 USAGE
 }
@@ -33,14 +32,15 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-if [[ $# -lt 2 || $# -gt 3 ]]; then
+if [[ $# -lt 3 || $# -gt 4 ]]; then
   usage
   exit 2
 fi
 
 PREFIX="$1"
 LLVM_PREFIX="$2"
-REF="${3:-${ACPP_REF:-}}"
+TARGET="$3"
+REF="${4:-${ACPP_REF:-}}"
 JOBS="${ACPP_JOBS:-$(nproc)}"
 BUILD_TYPE="${ACPP_BUILD_TYPE:-Release}"
 WORK_ROOT="${ACPP_WORKDIR:-${TMPDIR:-/tmp}/quantom-adaptivecpp-${USER:-user}}"
@@ -50,8 +50,16 @@ BUILD="$WORK_ROOT/build"
 [[ -n "$PREFIX" ]] || { echo "install prefix must not be empty" >&2; exit 2; }
 [[ -n "$LLVM_PREFIX" ]] || { echo "LLVM prefix must not be empty" >&2; exit 2; }
 [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "ACPP_JOBS must be a positive integer" >&2; exit 2; }
-[[ -d "${CUDA_PATH:-}" ]] || { echo "CUDA_PATH must point to the CUDA toolkit" >&2; exit 2; }
-[[ -d "${ROCM_PATH:-}" ]] || { echo "ROCM_PATH must point to the ROCm toolkit" >&2; exit 2; }
+case "$TARGET" in
+  cpu) ;;
+  cuda) [[ -d "${CUDA_PATH:-}" ]] || { echo "CUDA_PATH must point to the CUDA toolkit" >&2; exit 2; } ;;
+  hip) [[ -d "${ROCM_PATH:-}" ]] || { echo "ROCM_PATH must point to the ROCm toolkit" >&2; exit 2; } ;;
+  *) echo "Invalid AdaptiveCpp target: $TARGET" >&2; exit 2 ;;
+esac
+CUDA_ENABLED=OFF
+HIP_ENABLED=OFF
+if [[ "$TARGET" == "cuda" ]]; then CUDA_ENABLED=ON; fi
+if [[ "$TARGET" == "hip" ]]; then HIP_ENABLED=ON; fi
 
 LLVM_CLANG="$LLVM_PREFIX/bin/clang"
 LLVM_CLANGXX="$LLVM_PREFIX/bin/clang++"
@@ -161,15 +169,15 @@ fi
 
 CMAKE_CMD+=("${EXTRA_CMAKE[@]}")
 CMAKE_CMD+=(
-  "-DCUDA_TOOLKIT_ROOT_DIR=$CUDA_PATH"
-  "-DROCM_PATH=$ROCM_PATH"
   -DWITH_ACCELERATED_CPU=ON
-  -DWITH_CUDA_BACKEND=ON
-  -DWITH_ROCM_BACKEND=ON
+  "-DWITH_CUDA_BACKEND=$CUDA_ENABLED"
+  "-DWITH_ROCM_BACKEND=$HIP_ENABLED"
   -DWITH_OPENCL_BACKEND=OFF
   -DWITH_LEVEL_ZERO_BACKEND=OFF
   -DWITH_VULKAN_BACKEND=OFF
 )
+if [[ "$TARGET" == "cuda" ]]; then CMAKE_CMD+=("-DCUDA_TOOLKIT_ROOT_DIR=$CUDA_PATH"); fi
+if [[ "$TARGET" == "hip" ]]; then CMAKE_CMD+=("-DROCM_PATH=$ROCM_PATH"); fi
 
 printf 'Configuring AdaptiveCpp:'
 printf ' %q' "${CMAKE_CMD[@]}"
@@ -186,11 +194,17 @@ if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
   done
 fi
 
-for backend in WITH_ACCELERATED_CPU WITH_CUDA_BACKEND WITH_ROCM_BACKEND; do
-  if ! grep -Eq "^${backend}:[^=]*=(ON|TRUE|1)$" "$BUILD/CMakeCache.txt"; then
-    echo "Required AdaptiveCpp feature is disabled: $backend" >&2
-    exit 2
+for setting in "WITH_ACCELERATED_CPU=ON" "WITH_CUDA_BACKEND=$CUDA_ENABLED" "WITH_ROCM_BACKEND=$HIP_ENABLED"; do
+  name="${setting%%=*}"
+  enabled="${setting#*=}"
+  value="$(sed -n "s/^${name}:[^=]*=//p" "$BUILD/CMakeCache.txt" | tail -n 1)"
+  if [[ "$value" == ON || "$value" == TRUE || "$value" == 1 ]]; then
+    value=ON
   fi
+  if [[ "$value" == OFF || "$value" == FALSE || "$value" == 0 ]]; then
+    value=OFF
+  fi
+  [[ "$value" == "$enabled" ]] || { echo "Unexpected AdaptiveCpp option: $name=$value, expected $enabled" >&2; exit 2; }
 done
 
 cmake --build "$BUILD" --target install --parallel "$JOBS"
@@ -213,7 +227,7 @@ adaptivecpp_ref=$REF
 adaptivecpp_commit=$COMMIT
 cuda_path=${CUDA_PATH:-}
 rocm_path=${ROCM_PATH:-}
-targets=cpu,cuda,hip
+target=$TARGET
 gcc_install_dir=${ACPP_GCC_INSTALL_DIR:-}
 INFO
 

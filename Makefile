@@ -60,7 +60,7 @@ install-llvm:
 install-acpp:
 	@test -n "$(ACPP_PREFIX)" || { echo "ACPP_PREFIX is required" >&2; exit 2; }
 	@test -n "$(LLVM_PREFIX)" || { echo "LLVM_PREFIX is required; AdaptiveCpp does not fall back to system LLVM" >&2; exit 2; }
-	ACPP_REF="$(ACPP_REF)" ACPP_JOBS="$(ACPP_JOBS)" ./sycl/install-acpp.sh "$(ACPP_PREFIX)" "$(LLVM_PREFIX)"
+	ACPP_REF="$(ACPP_REF)" ACPP_JOBS="$(ACPP_JOBS)" ./sycl/install-acpp.sh "$(ACPP_PREFIX)" "$(LLVM_PREFIX)" "$(SYCL_TARGET)"
 
 # DPC++ follows Intel's current source-build workflow. It builds its own
 # LLVM-based SYCL toolchain with buildbot/configure.py + compile.py.
