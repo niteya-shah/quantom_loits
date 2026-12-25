@@ -196,7 +196,10 @@ CMAKE_CMD+=(
   -DWITH_VULKAN_BACKEND=OFF
 )
 if [[ "$TARGET" == "cuda" ]]; then CMAKE_CMD+=("-DCUDA_TOOLKIT_ROOT_DIR=$CUDA_PATH"); fi
-if [[ "$TARGET" == "hip" ]]; then CMAKE_CMD+=("-DROCM_PATH=$ROCM_PATH"); fi
+if [[ "$TARGET" == "hip" ]]; then
+  bash "$(dirname "${BASH_SOURCE[0]}")/../scripts/check-rocm.sh" "$LLVM_CLANGXX"
+  CMAKE_CMD+=("-DROCM_PATH=$ROCM_PATH")
+fi
 
 printf 'Configuring AdaptiveCpp:'
 printf ' %q' "${CMAKE_CMD[@]}"

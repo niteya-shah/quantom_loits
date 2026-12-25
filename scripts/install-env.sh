@@ -57,8 +57,12 @@ if [[ "$KIND" == "torch" ]]; then
             )
             ;;
         hip)
-            packages+=(hipcc=7.2.4 hip-devel=7.2.4 hip-runtime-amd=7.2.4
-                       rocm-device-libs=7.2.4 hip-rocm-clang_linux-64=7.2.4)
+            packages+=(
+                hipcc=7.2.4 hip-devel=7.2.4 hip-runtime-amd=7.2.4
+                hip-rocm-clang_linux-64=7.2.4 rocm-device-libs=7.2.4
+                rocm-core=7.2.4 rocm-cmake=7.2.4
+                rocr-runtime=7.2.4 rocm-comgr=7.2.4
+            )
             ;;
         xpu) packages+=("dpcpp_impl_linux-64=$DPCPP_VERSION") ;;
     esac
@@ -81,6 +85,9 @@ case "$KIND" in
                 exit 2
             fi
         done
+        if [[ "$TARGET" == hip ]]; then
+            bash "$ROOT/scripts/check-rocm.sh"
+        fi
         case "$TARGET" in
             cpu) INDEX=https://download.pytorch.org/whl/cpu ;;
             cuda) INDEX=https://download.pytorch.org/whl/cu129 ;;

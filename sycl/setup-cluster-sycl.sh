@@ -167,7 +167,7 @@ configure_environment() {
             ;;
         hip)
             export ROCM_PATH="$CONDA_PREFIX" ROCM_HOME="$CONDA_PREFIX"
-            [[ -x "$ROCM_PATH/bin/hipcc" ]] || { echo "ROCm toolkit missing from $CONDA_PREFIX" >&2; exit 2; }
+            bash "$ROOT/scripts/check-rocm.sh"
             ;;
         xpu)
             export DPCPP_XPU_CXX="$CONDA_PREFIX/bin/icpx"

@@ -107,7 +107,11 @@ JOBS=32 bash sycl/setup-cluster-sycl.sh "$SITE" install all
 bash sycl/setup-cluster-sycl.sh "$SITE" build all
 ```
 
-Odyssey uses `gfx942` and PyTorch's `cuda` device API. JAX uses a
+Odyssey uses `gfx942` and PyTorch's `cuda` device API. The Conda
+ROCm installation pins HIP, ROCr, COMGR and device libraries at 7.2.4.
+A compile-only HIP probe checks the SDK before SYCL installation and
+the shared LLVM before building AdaptiveCpp; no GPU execution is required.
+JAX uses a
 ROCm device wheel in its separate environment; verify the selected JAX
 release provides the gfx942 extra, or set an explicit `JAX_SPEC`.
 

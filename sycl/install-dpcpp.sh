@@ -278,6 +278,12 @@ if ! compgen -G "$BUILD/lib/libsycl.so*" >/dev/null; then
   exit 1
 fi
 
+if (( WANT_HIP )); then
+  LIBSPIRV="$("$BUILD/bin/clang++" -print-resource-dir)/lib/amdgcn-amd-amdhsa-llvm/libspirv.l64.signed_char.bc"
+  [[ -s "$LIBSPIRV" ]] || { echo "Missing DPC++ HIP device library: $LIBSPIRV" >&2; exit 2; }
+  "$BUILD/bin/llvm-link" "$LIBSPIRV" -o /dev/null
+fi
+
 cat > "$BUILD/quantom-dpcpp-info.txt" <<INFO
 build_profile=$DEVICE_PROFILE
 ref=${REF:-sycl}
