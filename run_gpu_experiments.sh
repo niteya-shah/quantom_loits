@@ -42,6 +42,7 @@ case "$SITE" in
     odyssey) export ROCM_HOME="$CONDA_PREFIX" ROCM_PATH="$CONDA_PREFIX" ;;
 esac
 JAX_ENV="$ROOT/.envs/$SITE/jax"
+if [[ "$SITE" == aurora ]]; then JAX_ENV="$ROOT/.envs/aurora/frameworks"; fi
 export TRITON_HOME="$ROOT/.cache/$SITE/triton"
 export TRITON_CACHE_DIR="$TRITON_HOME/cache"
 DIAGNOSTICS="${DIAGNOSTICS:-1}"
@@ -173,8 +174,13 @@ run_benchmark() {
     local mode="${4:-compiled}"
     local flags=("${resume_flags[@]}")
     local runner=(python benchmark_training.py --backend "$backend")
-    if [[ "$backend" == "jax" && "$SITE" != aurora ]]; then
-        runner=(env -u CUDA_HOME -u CUDA_PATH -u ROCM_HOME -u ROCM_PATH micromamba run -p "$JAX_ENV" python benchmark_training.py --backend jax)
+    if [[ "$backend" == "jax" ]]; then
+        if [[ "$SITE" == aurora ]]; then
+            runner=(env "LD_LIBRARY_PATH=$JAX_ENV/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+                "$JAX_ENV/bin/python" benchmark_training.py --backend jax)
+        else
+            runner=(env -u CUDA_HOME -u CUDA_PATH -u ROCM_HOME -u ROCM_PATH micromamba run -p "$JAX_ENV" python benchmark_training.py --backend jax)
+        fi
     fi
     if [[ "$mode" == "eager" ]]; then flags+=(--no-compile); fi
     if [[ "$REGIONS" == "1" && "$backend" != "jax" && "$mode" != "eager" ]]; then flags+=(--regions); fi

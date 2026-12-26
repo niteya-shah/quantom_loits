@@ -130,9 +130,14 @@ bash scripts/capture-env.sh results/environment/aurora
 bash sycl/setup-cluster-sycl.sh aurora build dpcpp
 ```
 
-The site compiler builds only the LOITS extension. PyTorch, Triton and JAX
-use the frameworks environment. Use the allocation's actual single-tile mask.
-AdaptiveCpp is unavailable; JAX requires a frameworks release with working XPU support.
+The site compiler builds only the LOITS extension. PyTorch and Triton use
+the site frameworks environment. JAX uses the custom frameworks environment
+at `.envs/aurora/frameworks`, with its own oneAPI runtime libraries in
+`lib/`. The GPU launcher prepends this directory to the library search path
+only for JAX subprocesses, including diagnostics. Do not export that path
+globally or activate the custom environment before launching a mixed-backend
+campaign. Use the allocation's actual single-tile mask.
+AdaptiveCpp is unavailable.
 
 ## 2. Correctness
 
