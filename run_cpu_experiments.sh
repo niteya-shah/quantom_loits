@@ -2,9 +2,7 @@
 set -e
 
 # Run from inside an allocated CPU compute node/job.
-# By default all logical CPUs visible to the allocation are used, including
-# SMT siblings. Override the maximum explicitly with, for example:
-#   NTHREADS=64 ./run_cpu_experiments.sh
+# Pinwheel's full campaign uses 64 physical cores and 128 hardware threads.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
@@ -19,7 +17,14 @@ export TRITON_HOME="$ROOT/.cache/$SITE/triton"
 export TRITON_CACHE_DIR="$TRITON_HOME/cache"
 REGIONS="${REGIONS:-1}"
 DIAGNOSTICS="${DIAGNOSTICS:-1}"
-PLOT="${PLOT:-1}"
+PLOT="${PLOT:-0}"
+CHARACTERIZE="${CHARACTERIZE:-$REGIONS}"
+INDUCTOR="${INDUCTOR:-$DIAGNOSTICS}"
+STATUS_ONLY="${STATUS_ONLY:-0}"
+resume_flags=()
+if [[ "${RESUME:-1}" == 1 ]]; then resume_flags+=(--resume); fi
+if [[ "${RETRY_OOM:-0}" == 1 ]]; then resume_flags+=(--retry-oom); fi
+if [[ "$STATUS_ONLY" == 1 ]]; then resume_flags+=(--status-only); fi
 
 enabled() { [[ " $BACKENDS " == *" $1 "* ]]; }
 experiment_enabled() { [[ " $EXPERIMENTS " == *" $1 "* ]]; }
@@ -36,6 +41,14 @@ ACPP_VARIANT="acpp-${SITE}-cpu"
 DPCPP_VARIANT="dpcpp-${SITE}-cpu"
 
 OUTPUT_ROOT="${OUTPUT_ROOT:-results/training}"
+if [[ "$OUTPUT_ROOT" == results/training ]]; then
+    WORKLOAD_ROOT="${WORKLOAD_ROOT:-results/workload}"
+    INDUCTOR_ROOT="${INDUCTOR_ROOT:-results/inductor_inspection}"
+else
+    WORKLOAD_ROOT="${WORKLOAD_ROOT:-$OUTPUT_ROOT/workload}"
+    INDUCTOR_ROOT="${INDUCTOR_ROOT:-$OUTPUT_ROOT/inductor_inspection}"
+fi
+INDUCTOR_EVENTS="${INDUCTOR_EVENTS:-${FIXED_EVENTS[-1]}}"
 PLOTS="${PLOTS:-results/plots/${SITE}}"
 
 command -v taskset >/dev/null 2>&1 || {
@@ -90,7 +103,11 @@ if (( AVAILABLE_THREADS == 0 )); then
     exit 2
 fi
 
-NTHREADS="${NTHREADS:-$AVAILABLE_THREADS}"
+if [[ "$SITE" == pinwheel ]]; then
+    NTHREADS="${NTHREADS:-128}"
+else
+    NTHREADS="${NTHREADS:-$AVAILABLE_THREADS}"
+fi
 if ! [[ "$NTHREADS" =~ ^[1-9][0-9]*$ ]]; then
     echo "ERROR: NTHREADS must be a positive integer." >&2
     exit 2
@@ -134,7 +151,7 @@ verify_sycl_variant() {
     if [[ ! -f "sycl/build/$variant/variant.py" || ! -f "sycl/build/$variant/libquantom_loits_sycl.so" ]]; then
         echo "ERROR: SYCL variant '$variant' is not built." >&2
         echo "Build the final CPU SYCL backends before running this script." >&2
-        exit 2
+        return 2
     fi
 
     if ! python - "$variant" "$@" <<'PY'
@@ -162,38 +179,75 @@ if actual != expected:
 PY
     then
         echo "ERROR: rebuild '$variant' with the finalized SYCL build scripts." >&2
-        exit 2
+        return 2
     fi
 }
 
 # Final CPU launch geometry:
 #   AdaptiveCpp: VJP 1x8, compaction 16x4
 #   DPC++:       VJP 8x4, compaction 8x4
-if enabled acpp; then verify_sycl_variant "$ACPP_VARIANT" 1 8 16 4; fi
-if enabled dpcpp; then verify_sycl_variant "$DPCPP_VARIANT" 8 4 8 4; fi
+failures=0
+attempt() {
+    if ! "$@"; then
+        echo "FAILED: $*" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+if [[ "$STATUS_ONLY" != 1 ]]; then
+    if enabled acpp && ! verify_sycl_variant "$ACPP_VARIANT" 1 8 16 4; then
+        BACKENDS="${BACKENDS/acpp/}"
+        failures=$((failures + 1))
+    fi
+    if enabled dpcpp && ! verify_sycl_variant "$DPCPP_VARIANT" 8 4 8 4; then
+        BACKENDS="${BACKENDS/dpcpp/}"
+        failures=$((failures + 1))
+    fi
+fi
 
 export OMP_PLACES=threads
 export OMP_PROC_BIND=spread
 export OMP_DYNAMIC=FALSE
 export QUANTOM_SITE="$SITE"
 
-mkdir -p "$OUTPUT_ROOT" "$PLOTS"
+if [[ "$STATUS_ONLY" != 1 ]]; then mkdir -p "$OUTPUT_ROOT" "$PLOTS"; fi
 
 echo "============================================================"
 echo "$SITE CPU scaling study"
 echo "Logical CPUs visible:    $AVAILABLE_THREADS"
 echo "Maximum threads used:    $NTHREADS"
 echo "Scaling points:          ${THREADS[*]}"
+echo "Fixed thread counts:     ${FIXED_THREAD_COUNTS[*]}"
+echo "Fixed event counts:      ${FIXED_EVENTS[*]}"
+echo "Grid:                   $GRID"
+echo "Warmups:                $WARMUP"
+echo "Iterations:             $ITERS"
+echo "Seed:                   $SEED"
 echo "Strong workload:         $STRONG_EVENTS events"
 echo "Weak workload:           $EVENTS_PER_THREAD events/thread"
 echo "AdaptiveCpp:             $ACPP_VARIANT"
 echo "DPC++:                   $DPCPP_VARIANT"
 echo "============================================================"
 
-echo
-echo "Building C++ and OpenMP backends"
-if enabled cpp; then make build-cpp; fi
-if enabled openmp; then make build-openmp; fi
+if [[ "$STATUS_ONLY" != 1 ]]; then
+    echo "Building C++ and OpenMP backends"
+    for backend in cpp openmp; do
+        if enabled "$backend" && ! make "build-$backend"; then
+            echo "FAILED: make build-$backend" >&2
+            BACKENDS="${BACKENDS/$backend/}"
+            failures=$((failures + 1))
+        fi
+    done
+fi
+
+run_on_cpu() {
+    local threads="$1"
+    shift
+    taskset -c "$(cpu_list_for_threads "$threads")" env -u QUANTOM_SYCL_VARIANT \
+        OMP_NUM_THREADS="$threads" MKL_NUM_THREADS="$threads" \
+        OPENBLAS_NUM_THREADS="$threads" NUMEXPR_NUM_THREADS="$threads" \
+        QUANTOM_CPU_THREADS="$threads" PYTHONNOUSERSITE=1 "$@"
+}
 
 run_benchmark() {
     local backend="$1"
@@ -214,14 +268,7 @@ run_benchmark() {
     fi
     echo "------------------------------------------------------------"
 
-    local env_args=(
-        "OMP_NUM_THREADS=$threads"
-        "MKL_NUM_THREADS=$threads"
-        "OPENBLAS_NUM_THREADS=$threads"
-        "NUMEXPR_NUM_THREADS=$threads"
-        "QUANTOM_CPU_THREADS=$threads"
-        "QUANTOM_SITE=$SITE"
-    )
+    local env_args=()
 
     if [[ "$variant" == "$ACPP_VARIANT" ]]; then
         env_args+=(
@@ -236,7 +283,7 @@ run_benchmark() {
         )
     fi
 
-    local flags=()
+    local flags=("${resume_flags[@]}")
     local runner=(python benchmark_training.py --backend "$backend")
     if [[ "$backend" == "triton" ]]; then
         runner=(micromamba run -p "$TRITON_CPU_ENV" bash "$ROOT/triton_backend/run-cpu.sh"
@@ -254,7 +301,7 @@ run_benchmark() {
         fi
     fi
 
-    taskset -c "$cpus" env "${env_args[@]}" PYTHONNOUSERSITE=1 \
+    run_on_cpu "$threads" env "${env_args[@]}" \
         "${runner[@]}" --device cpu --events "$events" --grid-size "$GRID" \
         --warmup "$WARMUP" --iterations "$ITERS" --seed "$SEED" --site "$SITE" \
         --experiment "$experiment" --output "$OUTPUT_ROOT" "${flags[@]}"
@@ -266,21 +313,21 @@ run_parallel_backends() {
     local threads="$2"
     local experiment="$3"
 
-    if enabled openmp; then run_benchmark openmp "$events" "$threads" "$experiment"; fi
-    if enabled torch; then run_benchmark torch "$events" "$threads" "$experiment"; fi
-    if enabled acpp; then run_benchmark sycl "$events" "$threads" "$experiment" "$ACPP_VARIANT"; fi
-    if enabled dpcpp; then run_benchmark sycl "$events" "$threads" "$experiment" "$DPCPP_VARIANT"; fi
-    if enabled triton; then run_benchmark triton "$events" "$threads" "$experiment"; fi
-    if enabled jax; then run_benchmark jax "$events" "$threads" "$experiment"; fi
+    if enabled openmp; then attempt run_benchmark openmp "$events" "$threads" "$experiment"; fi
+    if enabled torch; then attempt run_benchmark torch "$events" "$threads" "$experiment"; fi
+    if enabled acpp; then attempt run_benchmark sycl "$events" "$threads" "$experiment" "$ACPP_VARIANT"; fi
+    if enabled dpcpp; then attempt run_benchmark sycl "$events" "$threads" "$experiment" "$DPCPP_VARIANT"; fi
+    if enabled triton; then attempt run_benchmark triton "$events" "$threads" "$experiment"; fi
+    if enabled jax; then attempt run_benchmark jax "$events" "$threads" "$experiment"; fi
     if [[ "$experiment" == "fixed" ]]; then
-        if enabled torch; then run_benchmark torch "$events" "$threads" "$experiment" "" eager; fi
-        if enabled jax; then run_benchmark jax "$events" "$threads" "$experiment" "" eager; fi
+        if enabled torch; then attempt run_benchmark torch "$events" "$threads" "$experiment" "" eager; fi
+        if enabled jax; then attempt run_benchmark jax "$events" "$threads" "$experiment" "" eager; fi
     fi
 }
 
 if experiment_enabled fixed; then
     for events in "${FIXED_EVENTS[@]}"; do
-        if enabled cpp; then run_benchmark cpp "$events" 1 fixed; fi
+        if enabled cpp; then attempt run_benchmark cpp "$events" 1 fixed; fi
         for threads in "${FIXED_THREAD_COUNTS[@]}"; do
             run_parallel_backends "$events" "$threads" fixed
         done
@@ -288,7 +335,7 @@ if experiment_enabled fixed; then
 fi
 
 if experiment_enabled strong; then
-    if enabled cpp; then run_benchmark cpp "$STRONG_EVENTS" 1 strong; fi
+    if enabled cpp; then attempt run_benchmark cpp "$STRONG_EVENTS" 1 strong; fi
     for threads in "${THREADS[@]}"; do
         run_parallel_backends "$STRONG_EVENTS" "$threads" strong
     done
@@ -301,8 +348,31 @@ if experiment_enabled weak; then
     done
 fi
 
+if experiment_enabled fixed && enabled torch; then
+    analysis_threads="$PHYSICAL_THREADS"
+    if (( analysis_threads > NTHREADS )); then analysis_threads="$NTHREADS"; fi
+
+    if [[ "$CHARACTERIZE" == 1 ]]; then
+        for events in "${FIXED_EVENTS[@]}"; do
+            attempt run_on_cpu "$analysis_threads" python characterize_loits.py \
+                --site "$SITE" --device cpu --events "$events" --grid-size "$GRID" \
+                --warmup "$WARMUP" --iterations "$ITERS" --seed "$SEED" \
+                --output "$WORKLOAD_ROOT" "${resume_flags[@]}"
+        done
+    fi
+
+    if [[ "$INDUCTOR" == 1 ]]; then
+        attempt run_on_cpu "$analysis_threads" python benchmark_training.py \
+            --backend torch --site "$SITE" --device cpu --events "$INDUCTOR_EVENTS" \
+            --grid-size "$GRID" --warmup 2 --iterations 2 --seed "$SEED" \
+            --output "$INDUCTOR_ROOT" --inductor-inspection "${resume_flags[@]}"
+    fi
+fi
+
+if [[ "$STATUS_ONLY" == 1 ]]; then exit "$((failures != 0))"; fi
+
 if [[ "$PLOT" == "1" ]]; then
-    python - "$OUTPUT_ROOT" "$PLOTS" "$SITE" "${FIXED_THREAD_COUNTS[@]}" <<'PYTHON'
+    attempt python - "$OUTPUT_ROOT" "$PLOTS" "$SITE" "${FIXED_THREAD_COUNTS[@]}" <<'PYTHON'
 import sys
 from plotting.plot_ss import generate as strong
 from plotting.plot_ws import generate as weak
@@ -317,6 +387,8 @@ PYTHON
 fi
 
 echo
-echo "Done."
+echo "Campaign finished: $failures unexpected failure(s)."
 echo "Results: $OUTPUT_ROOT/$SITE/{fixed,strong,weak}/"
-echo "Plots:   $PLOTS/"
+if [[ "$PLOT" == 1 ]]; then echo "Plots: $PLOTS/"; fi
+
+exit "$((failures != 0))"

@@ -45,7 +45,7 @@ JAX_ENV="$ROOT/.envs/$SITE/jax"
 export TRITON_HOME="$ROOT/.cache/$SITE/triton"
 export TRITON_CACHE_DIR="$TRITON_HOME/cache"
 DIAGNOSTICS="${DIAGNOSTICS:-1}"
-PLOT="${PLOT:-1}"
+PLOT="${PLOT:-0}"
 unset XLA_PYTHON_CLIENT_MEM_FRACTION
 export XLA_PYTHON_CLIENT_ALLOCATOR=default
 export XLA_PYTHON_CLIENT_PREALLOCATE=true
@@ -76,6 +76,7 @@ if [[ "${RESUME:-1}" == 1 ]]; then resume_flags+=(--resume); fi
 if [[ "${RETRY_OOM:-0}" == 1 ]]; then resume_flags+=(--retry-oom); fi
 if [[ "$STATUS_ONLY" == 1 ]]; then resume_flags+=(--status-only); fi
 read -r -a FIXED_EVENTS <<< "${FIXED_EVENTS:-10000 100000 1000000 10000000}"
+INDUCTOR_EVENTS="${INDUCTOR_EVENTS:-${FIXED_EVENTS[-1]}}"
 
 OUTPUT_ROOT="${OUTPUT_ROOT:-results/training}"
 if [[ "$OUTPUT_ROOT" == results/training ]]; then
@@ -260,7 +261,7 @@ fi
 
 if enabled torch && [[ "$INDUCTOR" == 1 ]]; then
     attempt python benchmark_training.py --backend torch --site "$SITE" --device "$DEVICE" \
-        --events "${INDUCTOR_EVENTS:-100000}" --grid-size "$GRID" --warmup 2 --iterations 2 \
+        --events "$INDUCTOR_EVENTS" --grid-size "$GRID" --warmup 2 --iterations 2 \
         --seed "$SEED" --output "$INDUCTOR_ROOT" --inductor-inspection "${resume_flags[@]}"
 fi
 

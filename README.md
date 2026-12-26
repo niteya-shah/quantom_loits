@@ -170,9 +170,9 @@ JAX in its own environment; use `--no-compile` for the eager baseline.
 CPU smoke test and full run:
 
 ```bash
-SITE=instinct NTHREADS=8 FIXED_THREADS=8 FIXED_EVENTS=10000 EXPERIMENTS=fixed WARMUP=1 ITERS=2 REGIONS=0 DIAGNOSTICS=0 PLOT=0 OUTPUT_ROOT=results/smoke bash run_cpu_experiments.sh
+SITE=pinwheel NTHREADS=8 FIXED_THREADS=8 FIXED_EVENTS=10000 EXPERIMENTS=fixed WARMUP=1 ITERS=2 REGIONS=0 DIAGNOSTICS=0 PLOT=0 OUTPUT_ROOT=results/smoke bash run_cpu_experiments.sh
 
-SITE=instinct NTHREADS=128 FIXED_THREADS="64 128" bash run_cpu_experiments.sh
+SITE=pinwheel bash run_cpu_experiments.sh
 ```
 
 GPU smoke test and full run (repeat on each GPU system after activating the
@@ -198,7 +198,9 @@ All runs evolve the generator. Fixed-resource experiments compare PyTorch
 eager/compiled and JAX eager/regional-JIT, alongside native backends.
 CPU serial C++ uses one thread for both LOITS and the surrounding GAN.
 Fixed-resource CPU runs include physical cores and the full SMT allocation;
-scaling fills physical cores before SMT siblings.
+scaling fills physical cores before SMT siblings. Pinwheel defaults to 128
+threads (64 physical cores plus SMT), with fixed-resource runs at 64 and
+128 threads. Run on a full CPU node.
 
 The default grid is 100, CDF resolution 10, event counts 10^4–10^7, warmups
 5 and measured iterations 20. Each timing, profiling and diagnostic phase
@@ -210,37 +212,38 @@ region boundaries and therefore do not represent the unprofiled compiled
 iteration. Explicit OOM failures are recorded in `oom_*.json`; other
 configurations continue and `paper_metrics.py` reports OOMs in `oom.csv`.
 A failed timing phase skips profiling and diagnostics for that case.
-Unexpected errors are reported separately; the GPU campaign continues with
-other configurations and exits nonzero if any fail.
+Unexpected errors are reported separately; both launchers continue with
+other configurations and exit nonzero if any fail.
 
-The GPU launcher runs timing, region profiling, compilation diagnostics,
+Both launchers run timing, region profiling, compilation diagnostics,
 workload characterization at all requested event counts, and Inductor
-generated-code inspection. It resumes automatically, checking CSV iteration
+generated-code inspection. They resume automatically, checking CSV iteration
 counts, metadata, framework versions, runtime settings and phase completion.
 Changing the JAX allocator setting invalidates earlier JAX results only.
-For the remaining work without executing GPU kernels:
+Existing compatible JAX results and recorded OOMs are reused. To inspect
+the remaining work without executing benchmark kernels:
 
 ```bash
-STATUS_ONLY=1 bash run_gpu_experiments.sh
-bash run_gpu_experiments.sh
-RETRY_OOM=1 bash run_gpu_experiments.sh
+SITE=pinwheel STATUS_ONLY=1 bash run_cpu_experiments.sh
+SITE=mercury STATUS_ONLY=1 bash run_gpu_experiments.sh
+
+SITE=mercury RETRY_OOM=1 bash run_gpu_experiments.sh
 ```
 
 `COMPLETE` is reusable, `PENDING` needs execution, `OOM` is a recorded
 allocation failure, and `BLOCKED` is a phase whose timing failed with OOM.
-Use `RESUME=0` after changing scientific code or to replace existing results.
-Set `CHARACTERIZE=0` or `INDUCTOR=0` to omit those analyses. Their defaults
-follow `REGIONS` and `DIAGNOSTICS`, respectively.
+Use `RESUME=0` to replace existing results. After changing scientific code,
+remove affected results before resuming. The launchers never delete a
+complete campaign. Set `CHARACTERIZE=0` or `INDUCTOR=0` to omit those analyses.
+Their defaults follow `REGIONS` and `DIAGNOSTICS`, respectively. Inductor
+inspection defaults to the last requested fixed event count (10^7 in the
+full campaign); override with `INDUCTOR_EVENTS`. CPU characterization and
+inspection use physical cores only. Plot generation is opt-in (`PLOT=1`)
+so concurrent campaigns do not overwrite shared figures.
 
 ### Workload characterization and generated code
 
-```bash
-for events in 10000 100000 1000000 10000000; do
-    python characterize_loits.py --site "$SITE" --device cpu --events "$events"
-done
-```
-
-On GPUs these analyses run automatically. Workload files are under
+Both analyses run automatically. Workload files are under
 `results/workload/$SITE/`; the generated code is in
 `results/inductor_inspection/$SITE/fixed/inductor_*.log`.
 
@@ -254,9 +257,9 @@ JAX eager still compiles primitives internally.
 bash scripts/install-env.sh cpu metrics
 micromamba activate "$PWD/.envs/metrics"
 
-python paper_metrics.py --sites instinct mercury odyssey aurora
+python paper_metrics.py --sites pinwheel mercury odyssey aurora
 python -m plotting.plot_all
-python roofline.py --h200 sxm
+python roofline.py --h200 nvl
 ```
 
 Choose the measured CPU/H200 site and use `--h200 nvl` if the device is NVL.

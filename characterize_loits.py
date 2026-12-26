@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from benchmark_training import oom_error
+from benchmark_training import native_threads, oom_error
 from experiment_utils import (compatible, complete_csv, matches, package_versions,
                               read_json, status, write_provenance)
 
@@ -26,6 +26,8 @@ def main():
     metadata = dict(site=args.site, device=args.device, requested_events=args.events,
                     grid_size=args.grid_size, seed=args.seed, warmup=args.warmup, iterations=args.iterations,
                     generator_discriminator_gradients="disabled")
+    if args.device == "cpu":
+        metadata["threads"] = native_threads("torch", args.device)
     output = Path(args.output) / args.site / f"workload_e{args.events}.csv"
     provenance = output.with_suffix(".json")
     marker = output.with_name(f"oom_{output.stem}.json")
@@ -62,6 +64,8 @@ def run(args, metadata, output):
     import torch
     from pytorch.gan import GANTrainer
 
+    if args.device == "cpu":
+        torch.set_num_threads(int(metadata["threads"]))
     trainer = GANTrainer("torch", args.device, args.events, args.grid_size, compile=False, seed=args.seed)
     rows = []
     for i in range(args.warmup + args.iterations):
