@@ -1,8 +1,11 @@
+from collections import defaultdict
+from contextlib import nullcontext
 from pathlib import Path
 from time import perf_counter_ns
 
 import torch
 from torch.profiler import record_function
+from torch.utils._pytree import tree_leaves
 
 
 class RegionHooks:
@@ -11,6 +14,7 @@ class RegionHooks:
         self.forward_contexts = {}
         self.backward_pending = {}
         self.backward_timings = []
+        self.owned_nodes = set()
         self.iteration = None
         self.device = torch.device(device)
         core = module.core if hasattr(module, "core") else module
@@ -33,41 +37,64 @@ class RegionHooks:
             ctx.__enter__()
             self.forward_contexts.setdefault(key, []).append(ctx)
 
-        def forward_post(*_):
+        def forward_post(mod, args, kwargs, output):
             self._synchronize()
             self.forward_contexts[key].pop().__exit__(None, None, None)
-
-        def backward_pre(*_):
-            self._synchronize()
-            if self.iteration is not None:
-                self.backward_pending.setdefault(key, []).append(perf_counter_ns())
-
-        def backward_post(*_):
-            self._synchronize()
-            if self.iteration is not None:
-                stop = perf_counter_ns()
-                start = self.backward_pending[key].pop()
-                if not self.backward_pending[key]:
-                    del self.backward_pending[key]
-                self.backward_timings.append(
-                    (self.iteration, f"{prefix}::backward::{name}", start, stop)
-                )
+            if self.iteration is None or not torch.is_grad_enabled():
+                return
+            boundary = self._nodes((args, kwargs, tuple(mod.parameters())))
+            nodes = self._nodes(output, boundary | self.owned_nodes)
+            self.owned_nodes.update(nodes)
+            for node in nodes:
+                self._attach_backward(node, f"{prefix}::backward::{name}")
 
         self.handles.extend(
             [
                 module.register_forward_pre_hook(forward_pre),
-                module.register_forward_hook(forward_post),
-                module.register_full_backward_pre_hook(backward_pre),
-                module.register_full_backward_hook(backward_post),
+                module.register_forward_hook(forward_post, with_kwargs=True),
             ]
         )
+
+    @staticmethod
+    def _nodes(values, boundary=()):
+        stack = [
+            torch.autograd.graph.get_gradient_edge(value).node
+            for value in tree_leaves(values)
+            if isinstance(value, torch.Tensor) and value.requires_grad
+        ]
+        nodes = set()
+        while stack:
+            node = stack.pop()
+            if node is None or node in boundary or node in nodes:
+                continue
+            nodes.add(node)
+            stack.extend(parent for parent, _ in node.next_functions)
+        return nodes
+
+    def _attach_backward(self, node, name):
+        token = object()
+
+        def backward_pre(*_):
+            self._synchronize()
+            self.backward_pending[token] = (name, perf_counter_ns())
+
+        def backward_post(*_):
+            self._synchronize()
+            stop = perf_counter_ns()
+            _, start = self.backward_pending.pop(token)
+            self.backward_timings.append((self.iteration, name, start, stop))
+
+        node.register_prehook(backward_pre)
+        node.register_hook(backward_post)
 
     def begin_iteration(self, iteration):
         self.iteration = iteration
 
     def end_iteration(self):
         if self.backward_pending:
-            raise RuntimeError("Unfinished backward regions")
+            names = sorted(name for name, _ in self.backward_pending.values())
+            raise RuntimeError(f"Unfinished autograd node timings: {names}")
+        self.owned_nodes.clear()
         self.iteration = None
 
     def close(self):
@@ -94,25 +121,27 @@ class TrainingProfiler:
             torch.xpu.synchronize(self.device)
 
     def run(self, trainer, warmup=5, iterations=10, trace_path=None, hooks=None):
-        for _ in range(warmup):
-            trainer.step()
-        self.synchronize()
+        scheduler = torch.autograd.set_multithreading_enabled(False) if hooks is not None else nullcontext()
+        with scheduler:
+            for _ in range(warmup):
+                trainer.step()
+            self.synchronize()
 
-        with torch.profiler.profile(
-            activities=self.activities(),
-            record_shapes=False,
-            profile_memory=False,
-            with_stack=False,
-            acc_events=True,
-        ) as prof:
-            for iteration in range(iterations):
-                with record_function("gan::training_iteration"):
-                    if hooks is not None:
-                        hooks.begin_iteration(iteration)
-                    trainer.step()
-                    self.synchronize()
-                    if hooks is not None:
-                        hooks.end_iteration()
+            with torch.profiler.profile(
+                activities=self.activities(),
+                record_shapes=False,
+                profile_memory=False,
+                with_stack=False,
+                acc_events=True,
+            ) as prof:
+                for iteration in range(iterations):
+                    with record_function("gan::training_iteration"):
+                        if hooks is not None:
+                            hooks.begin_iteration(iteration)
+                        trainer.step()
+                        self.synchronize()
+                        if hooks is not None:
+                            hooks.end_iteration()
 
         if trace_path:
             path = Path(trace_path)
@@ -169,7 +198,10 @@ class TrainingProfiler:
             for first, second in zip(timings, timings[1:]):
                 if first[0] == second[0] and first[3] > second[2]:
                     raise RuntimeError(f"Overlapping backward hook timings: {first[1]} and {second[1]}")
+            totals = defaultdict(int)
             for iteration, name, start, stop in timings:
+                totals[iteration, name] += stop - start
+            for (iteration, name), elapsed in totals.items():
                 occurrence = occurrences.get(name, 0)
                 occurrences[name] = occurrence + 1
                 rows.append(dict(
@@ -183,7 +215,7 @@ class TrainingProfiler:
                     sequence_nr="",
                     start_us="",
                     end_us="",
-                    cpu_ms=(stop - start) / 1e6,
+                    cpu_ms=elapsed / 1e6,
                     device_ms="",
                     self_cpu_ms="",
                     self_device_ms="",

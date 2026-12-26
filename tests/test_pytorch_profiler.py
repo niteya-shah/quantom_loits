@@ -79,3 +79,64 @@ def test_dynamic_stream_compaction_backward(compiled):
     assert len(backward) == len(roots) == 3
     assert [row["parent_event_id"] for row in backward] == [row["event_id"] for row in roots]
     assert all(0 < row["cpu_ms"] < root["cpu_ms"] for row, root in zip(backward, roots))
+
+
+@pytest.mark.parametrize("compiled", [False, True])
+def test_pruned_autograd_nodes(compiled):
+    class Core(nn.Module):
+        region_names = ("first", "second")
+
+        def __init__(self):
+            super().__init__()
+            self.first = nn.GELU()
+            self.second = nn.Linear(4, 4, bias=False)
+            with torch.no_grad():
+                self.second.weight.copy_(torch.eye(4))
+            if compiled:
+                self.first = torch.compile(self.first, backend="aot_eager")
+                self.second = torch.compile(self.second, backend="aot_eager")
+
+    core = Core()
+    x = torch.ones(4, requires_grad=True)
+    hooks = RegionHooks(core)
+    profiler = TrainingProfiler("cpu")
+
+    class Trainer:
+        def step(self):
+            intermediate = core.first(x)
+            output = core.second(intermediate)
+            grad = torch.autograd.grad(output.sum(), intermediate)[0]
+            torch.testing.assert_close(grad, torch.ones_like(intermediate))
+
+    prof = profiler.run(Trainer(), warmup=1, iterations=3, hooks=hooks)
+    hooks.close()
+    rows = profiler.rows(prof, {}, hooks)
+    backward = [row for row in rows if row["region"].startswith("loits::backward::")]
+    assert len(backward) == 3
+    assert all(row["region"] == "loits::backward::second" for row in backward)
+
+
+@pytest.mark.parametrize("device", ["cpu", "cuda", "xpu"])
+def test_gan_regions(device):
+    if device != "cpu" and (not hasattr(torch, device) or not getattr(torch, device).is_available()):
+        pytest.skip(f"{device} unavailable")
+
+    from pytorch.gan import GANTrainer
+
+    trainer = GANTrainer(
+        backend="torch", device=device, n_events=1000, grid_size=8,
+        compile=True, profile_regions=True,
+    )
+    hooks = RegionHooks(trainer.sampler.impl, device=device)
+    profiler = TrainingProfiler(device)
+    prof = profiler.run(trainer, warmup=2, iterations=2, hooks=hooks)
+    hooks.close()
+    rows = profiler.rows(prof, {}, hooks)
+    roots = {row["event_id"] for row in rows if row["region"] == "gan::training_iteration"}
+    assert len(roots) == 2
+    for name in ("stream_compaction", "interpolation_x", "interpolation_q2",
+                 "cdf_x", "cdf_q2", "rho_x", "rho_q2"):
+        backward = [row for row in rows if row["region"] == f"loits::backward::{name}"]
+        assert {row["parent_event_id"] for row in backward} == roots
+        assert all(row["cpu_ms"] > 0 for row in backward)
+    assert torch.isfinite(trainer.params.grad).all()

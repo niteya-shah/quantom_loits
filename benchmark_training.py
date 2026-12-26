@@ -152,7 +152,7 @@ def run(args, profile_regions=False):
     metadata["compilation"] = ("regions" if profile_regions else "regional") if compiled else "eager"
     metadata["rng_dtype"] = "float64"
     if profile_regions and args.backend == "torch":
-        metadata["backward_region_timing"] = "synchronized_hooks"
+        metadata["backward_region_timing"] = "synchronized_autograd_nodes"
     output = result_directory(args)
     output.mkdir(parents=True, exist_ok=True)
     kind = "regions" if profile_regions else "training"
@@ -266,7 +266,7 @@ def phase_state(args, kind):
     metadata.update(compilation=("regions" if kind == "regions" else "regional") if compiled else "eager",
                     rng_dtype="float64")
     if kind == "regions" and args.backend == "torch":
-        metadata["backward_region_timing"] = "synchronized_hooks"
+        metadata["backward_region_timing"] = "synchronized_autograd_nodes"
     metric = "cpu_ms" if kind == "regions" else "wall_ms"
     if not complete_csv(result / f"{stem}.csv", metadata, args.iterations, "occurrence",
                         metric, "gan::training_iteration"):
