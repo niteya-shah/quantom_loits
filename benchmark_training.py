@@ -151,6 +151,8 @@ def run(args, profile_regions=False):
     metadata = row_metadata(args, implementation, threads)
     metadata["compilation"] = ("regions" if profile_regions else "regional") if compiled else "eager"
     metadata["rng_dtype"] = "float64"
+    if profile_regions and args.backend == "torch":
+        metadata["backward_region_timing"] = "synchronized_hooks"
     output = result_directory(args)
     output.mkdir(parents=True, exist_ok=True)
     kind = "regions" if profile_regions else "training"
@@ -162,7 +164,8 @@ def run(args, profile_regions=False):
         hooks = RegionHooks(trainer.sampler.impl, device=trainer.device) if args.backend == "torch" else None
         profiler = TrainingProfiler(trainer.device)
         trace = output / f"{result_stem('trace', implementation, args.device, args.events, threads)}.json" if args.trace else None
-        rows = profiler.rows(profiler.run(trainer, args.warmup, args.iterations, trace), metadata)
+        prof = profiler.run(trainer, args.warmup, args.iterations, trace, hooks)
+        rows = profiler.rows(prof, metadata, hooks)
         if hooks:
             hooks.close()
     else:
@@ -262,6 +265,8 @@ def phase_state(args, kind):
     compiled = args.backend in ("torch", "jax") and not args.no_compile
     metadata.update(compilation=("regions" if kind == "regions" else "regional") if compiled else "eager",
                     rng_dtype="float64")
+    if kind == "regions" and args.backend == "torch":
+        metadata["backward_region_timing"] = "synchronized_hooks"
     metric = "cpu_ms" if kind == "regions" else "wall_ms"
     if not complete_csv(result / f"{stem}.csv", metadata, args.iterations, "occurrence",
                         metric, "gan::training_iteration"):
