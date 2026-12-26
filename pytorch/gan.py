@@ -115,8 +115,10 @@ class GANTrainer:
 
         with self._region("gan::generator_step"):
             self.g_optimizer.zero_grad(set_to_none=True)
+            self.discriminator.requires_grad_(False)
             g_loss = self.generator_loss(self.params)
             grad = torch.autograd.grad(g_loss, self.params)[0]
             self.params.grad = grad
             self.g_optimizer.step()
+            self.discriminator.requires_grad_(True)
         return d_loss.detach(), g_loss.detach()

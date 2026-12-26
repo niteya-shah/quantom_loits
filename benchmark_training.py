@@ -64,7 +64,7 @@ def result_stem(kind, implementation, device, events, threads=""):
 
 
 def row_metadata(args, implementation, threads):
-    return {
+    metadata = {
         "site": args.site,
         "experiment": args.experiment,
         "backend": args.backend,
@@ -78,6 +78,9 @@ def row_metadata(args, implementation, threads):
         "iterations": args.iterations,
         "seed": args.seed,
     }
+    if args.backend != "jax":
+        metadata["generator_discriminator_gradients"] = "disabled"
+    return metadata
 
 
 def measure(trainer, warmup, iterations, diagnostics=False):

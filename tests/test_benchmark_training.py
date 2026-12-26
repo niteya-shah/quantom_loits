@@ -37,6 +37,8 @@ def test_metadata_contains_reproducibility_fields():
     assert metadata["warmup"] == 5
     assert metadata["iterations"] == 20
     assert metadata["seed"] == 0
+    assert metadata["generator_discriminator_gradients"] == "disabled"
+    assert "generator_discriminator_gradients" not in row_metadata(_args(backend="jax"), "jax", "")
 
 
 def test_common_timing_loop_synchronizes_every_step():

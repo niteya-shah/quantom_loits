@@ -24,7 +24,8 @@ def main():
     parser.add_argument("--retry-oom", action="store_true")
     args = parser.parse_args()
     metadata = dict(site=args.site, device=args.device, requested_events=args.events,
-                    grid_size=args.grid_size, seed=args.seed, warmup=args.warmup, iterations=args.iterations)
+                    grid_size=args.grid_size, seed=args.seed, warmup=args.warmup, iterations=args.iterations,
+                    generator_discriminator_gradients="disabled")
     output = Path(args.output) / args.site / f"workload_e{args.events}.csv"
     provenance = output.with_suffix(".json")
     marker = output.with_name(f"oom_{output.stem}.json")
