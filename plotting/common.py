@@ -9,7 +9,7 @@ FORWARD_STAGES = [
     ("F: Allocation", {"loits::forward::allocation"}),
     ("F: Density", {"loits::forward::rho_x", "loits::forward::rho_q2"}),
     ("F: CDF", {"loits::forward::cdf_x", "loits::forward::cdf_q2"}),
-    ("F: Flatten", {"loits::forward::flatten_x", "loits::forward::flatten_q2"}),
+    ("F: Flatten", {"loits::forward::flatten_x", "loits::forward::flatten_q2", "loits::forward::state_pack"}),
     ("F: RNG", {"loits::forward::random_x", "loits::forward::random_q2"}),
     (
         "F: Interpolation",
@@ -27,7 +27,7 @@ BACKWARD_STAGES = [
             "loits::backward::interpolation_q2",
         },
     ),
-    ("B: Flatten", {"loits::backward::flatten_x", "loits::backward::flatten_q2"}),
+    ("B: Flatten", {"loits::backward::flatten_x", "loits::backward::flatten_q2", "loits::backward::state_pack"}),
     ("B: CDF VJP", {"loits::backward::cdf_x", "loits::backward::cdf_q2"}),
     ("B: Density VJP", {"loits::backward::rho_x", "loits::backward::rho_q2"}),
 ]
@@ -141,7 +141,7 @@ def series_key(row, include_threads=True):
 def series_label(key, show_threads=True):
     site, backend, implementation, device, threads = key
     if backend == "cpp":
-        label = "C++"
+        label = "Serial C++"
     elif backend == "openmp":
         label = "C++\n(OpenMP)"
     elif backend == "torch":

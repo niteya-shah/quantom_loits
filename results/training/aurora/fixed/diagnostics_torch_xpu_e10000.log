@@ -1,0 +1,15 @@
+/opt/aurora/26.181.0/frameworks/aurora_frameworks-2026.1.0/lib/python3.12/site-packages/torch/library.py:505: UserWarning: Warning only once for all operators,  other operators may also be overridden.
+  Overriding a previously registered kernel for the same operator and the same dispatch key
+  operator: aten::topk(Tensor self, SymInt k, int dim=-1, bool largest=True, bool sorted=True) -> (Tensor values, Tensor indices)
+    registered at /lus/tegu/projects/datasets/software/26.181.0/wheelforge/repositories/pytorch_2.13.0_patched_08_02_2026/pytorch/build/aten/src/ATen/RegisterSchema.cpp:6
+  dispatch key: XPU
+  previous kernel: registered at /lus/tegu/projects/datasets/software/26.181.0/wheelforge/repositories/pytorch_2.13.0_patched_08_02_2026/pytorch/build/aten/src/ATen/RegisterCPU_1.cpp:9289
+       new kernel: registered at /opt/aurora/26.181.0/frameworks/aurora_frameworks-2026.1.0/lib/python3.12/site-packages/torch/__init__.py:3095 (Triggered internally at /lus/tegu/projects/datasets/software/26.181.0/wheelforge/repositories/pytorch_2.13.0_patched_08_02_2026/pytorch/aten/src/ATen/core/dispatch/OperatorEntry.cpp:208.)
+  self.m.impl(
+QUANTOM_PHASE initialization
+QUANTOM_PHASE warmup
+V1226 15:16:24.357000 2269823 site-packages/torch/_dynamo/guards.py:5396] [1/1] [__recompiles] Recompiling function _discriminator_loss in /home/niteya/git-repos/quantom_loits/pytorch/gan.py:87
+V1226 15:16:24.357000 2269823 site-packages/torch/_dynamo/guards.py:5396] [1/1] [__recompiles]     triggered by the following guard failure(s):
+V1226 15:16:24.357000 2269823 site-packages/torch/_dynamo/guards.py:5396] [1/1] [__recompiles]     - 1/0: tensor 'fake_events' size mismatch at index 0. expected 7127, actual 7126
+QUANTOM_PHASE measurement
+QUANTOM_PHASE complete

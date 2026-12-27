@@ -1,0 +1,36 @@
+{
+  "site": "aurora",
+  "experiment": "fixed",
+  "backend": "jax",
+  "implementation": "jax-eager",
+  "device": "xpu",
+  "events": 10000000,
+  "threads": "",
+  "grid_size": 100,
+  "cdf_points": 10,
+  "warmup": 5,
+  "iterations": 20,
+  "seed": 0,
+  "phase": "training",
+  "status": "OOM",
+  "error": "RESOURCE_EXHAUSTED: Out of memory while trying to allocate 4.77GiB with allocator GPU_0_bfc on device 0. [executable_name='jit_subtract'] [tf-allocator-allocation-error='']",
+  "xla_preallocate": "true",
+  "xla_mem_fraction": "0.99",
+  "packages": {
+    "torch": "2.13.0a0+gitcf30153",
+    "jax": "0.12.2",
+    "jaxlib": "0.12.2"
+  },
+  "modules": "gcc/14.3.0:oneapi/release/2026.1.0:mpich/prd/5.0.0.aurora_test.87e2045:libfabric/2.3.1:cray-pals/1.8.0:cray-libpals/1.8.0:gcc-runtime/14.3.0-pzdp6un:tmux/3.5a:abseil-cpp/20240116.2-o4tad4a:c-ares/1.28.1-dvasxk5:protobuf/3.28.2:re2/2023-09-01-bkod5eu:grpc/1.67.1:libxml2/2.13.9:hwloc/2.12.2:fmt/12.1.0:spdlog/1.16.0:xpu-smi/1.2.43:intel_gpu_umd_aicoe/2026.06.19:intel-oneapi-runtime/2026.1.0-sesoxjw:hdf5/1.14.6:pti-gpu/0.17.0:miniforge3/25.11.0-1:frameworks/2026.1.0",
+  "runtime_env": {
+    "XLA_PYTHON_CLIENT_ALLOCATOR": "default",
+    "XLA_PYTHON_CLIENT_PREALLOCATE": "true",
+    "ONEAPI_DEVICE_SELECTOR": "level_zero:gpu",
+    "ZE_ENABLE_API_TRACING": "1",
+    "ZE_AFFINITY_MASK": "0",
+    "ZE_FLAT_DEVICE_HIERARCHY": "FLAT",
+    "ONEAPI_ROOT": "/opt/aurora/26.181.0/oneapi",
+    "ZE_ENABLE_PCI_ID_DEVICE_ORDER": "1",
+    "XLA_CLIENT_MEM_FRACTION": "0.99"
+  }
+}

@@ -10,8 +10,14 @@ cpp/build/
 openmp/build/
 sycl/build/
 
-# Generated benchmark/profiler output
-results/
+# Generated output; retain the final benchmark data
+results/*
+!results/training/
+!results/workload/
+!results/inductor_inspection/
+!results/paper_metrics/
+results/paper_metrics/*
+!results/paper_metrics/final_sloc.csv
 
 # Local environments and compiler toolchains
 .envs/

@@ -1,0 +1,7 @@
+QUANTOM_PHASE initialization
+QUANTOM_PHASE warmup
+V1226 02:07:22.139000 698416 .envs/pinwheel/torch/lib/python3.12/site-packages/torch/_dynamo/guards.py:5396] [1/1] [__recompiles] Recompiling function _discriminator_loss in /storage/users/niteya/git-repos/quantom_loits/pytorch/gan.py:87
+V1226 02:07:22.139000 698416 .envs/pinwheel/torch/lib/python3.12/site-packages/torch/_dynamo/guards.py:5396] [1/1] [__recompiles]     triggered by the following guard failure(s):
+V1226 02:07:22.139000 698416 .envs/pinwheel/torch/lib/python3.12/site-packages/torch/_dynamo/guards.py:5396] [1/1] [__recompiles]     - 1/0: tensor 'fake_events' size mismatch at index 0. expected 995729, actual 995719
+QUANTOM_PHASE measurement
+QUANTOM_PHASE complete

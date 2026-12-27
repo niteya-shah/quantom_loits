@@ -58,7 +58,7 @@ def _gpu_implementation_rank(key):
 def _cpu_implementation_label(key):
     _site, backend, implementation, _device, _threads = key
     if backend == "cpp":
-        return "C++"
+        return "Serial C++"
     if backend == "openmp":
         return "OpenMP"
     if backend == "sycl":
@@ -209,7 +209,7 @@ def generate(inputs, output, cpu, site=None, threads=None):
             sharex="col",
             sharey='row',
             figsize=(4.0 * len(columns), 6),
-            dpi=300,
+            dpi=400,
             squeeze=False,
         )
 
@@ -283,7 +283,7 @@ def generate(inputs, output, cpu, site=None, threads=None):
             loc="center left",
         )
     else:
-        fig, ax = plt.subplots(2, sharex="col", figsize=(12, 6), dpi=200)
+        fig, ax = plt.subplots(2, sharex="col", figsize=(12, 6), dpi=400)
         ax[0].set_axisbelow(True)
         ax[0].set_yticks([0, 20, 40, 60, 80, 100])
         ax[0].yaxis.grid(True, which="major", linewidth=0.5, alpha=0.65)
@@ -349,9 +349,9 @@ def generate(inputs, output, cpu, site=None, threads=None):
             loc="center left",
         )
 
-    output = Path(output)
+    output = Path(output).with_suffix(".png")
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output)
+    fig.savefig(output,dpi=400)
     plt.close(fig)
     print(output)
     return True

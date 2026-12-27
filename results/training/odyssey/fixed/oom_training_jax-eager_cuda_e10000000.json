@@ -1,0 +1,29 @@
+{
+  "site": "odyssey",
+  "experiment": "fixed",
+  "backend": "jax",
+  "implementation": "jax-eager",
+  "device": "cuda",
+  "events": 10000000,
+  "threads": "",
+  "grid_size": 100,
+  "cdf_points": 10,
+  "warmup": 5,
+  "iterations": 20,
+  "seed": 0,
+  "phase": "training",
+  "status": "OOM",
+  "error": "RESOURCE_EXHAUSTED: Failed to get configs for: 2 out of 3 instructions. See logs for all failures. Example failure: \nOut of memory while trying to allocate 4.78GiB with allocator GPU_0_bfc on device 0. [tf-allocator-allocation-error='']",
+  "xla_preallocate": "true",
+  "xla_mem_fraction": "0.99",
+  "packages": {
+    "jax": "0.12.2",
+    "jaxlib": "0.12.2"
+  },
+  "modules": "craype-x86-rome:libfabric/1.10.0-1:craype-network-ofi:perftools-base/23.03.0:cce/20.0.0:craype/2.7.32:cray-mpich/9.0.1:cray-libsci/25.09.0:PrgEnv-cray/8.6.0:gcc/13.2",
+  "runtime_env": {
+    "XLA_PYTHON_CLIENT_ALLOCATOR": "default",
+    "XLA_PYTHON_CLIENT_PREALLOCATE": "true",
+    "XLA_CLIENT_MEM_FRACTION": "0.99"
+  }
+}

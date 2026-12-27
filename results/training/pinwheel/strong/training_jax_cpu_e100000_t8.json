@@ -1,0 +1,37 @@
+{
+  "git_commit": "9bb97f77b27ae6444c2c7831708bd9665129cc66",
+  "source_sha256": "7200fd911b5ac40a9d7fa81f09fe63cdbeb7eed0a815b23eb0ba7293a252809d",
+  "hostname": "pinwheel",
+  "platform": "Linux-6.12.43+deb12-amd64-x86_64-with-glibc2.36",
+  "python": "3.12.16 (main, Oct 26 2026, 11:37:43) [GCC 15.3.0]",
+  "affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "device": "cpu:0",
+  "packages": {
+    "jax": "0.12.2",
+    "jaxlib": "0.12.2"
+  },
+  "compiler": "g++ (GCC) 13.2.0\nCopyright (C) 2023 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.",
+  "modules": "gcc/13.2.0:cmake/3.31.1",
+  "runtime_env": {
+    "OMP_PLACES": "threads",
+    "QUANTOM_SITE": "pinwheel",
+    "TRITON_CACHE_DIR": "/home/users/niteya/git-repos/quantom_loits/.cache/pinwheel/triton/cache",
+    "OMP_PROC_BIND": "spread",
+    "OMP_DYNAMIC": "FALSE",
+    "QUANTOM_CPU_THREADS": "8",
+    "TRITON_HOME": "/home/users/niteya/git-repos/quantom_loits/.cache/pinwheel/triton",
+    "OMP_NUM_THREADS": "8",
+    "MKL_NUM_THREADS": "8"
+  },
+  "device_name": "cpu",
+  "jax_platform": "cpu"
+}

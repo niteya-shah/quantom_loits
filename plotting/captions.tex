@@ -1,0 +1,14 @@
+% Figure 2 -- 02_workflow_breakdown/workflow.png
+\caption{PyTorch training-time breakdown across devices and event counts. LOITS includes its forward and backward stages, while Generator and Discriminator denote the remaining time in their respective training steps. Times above the bars are the combined profiled step times.}
+
+% Figure 3 -- 03_fixed_resource/runtime.png
+\caption{Mean end-to-end GAN iteration time across event counts for PyTorch and the native LOITS implementations. CPU experiments use 64 hardware threads except for serial C++, which uses one.}
+
+% Figure 4 -- 04_cpu_scaling/strong.png, weak.png
+\caption{CPU strong scaling at $10^5$ requested events, relative to serial C++, and weak scaling at $10^4$ requested events per hardware thread, normalized by each implementation's own one-thread runtime ($T_p/T_1$). The shaded area denotes SMT above 64 physical cores.}
+
+% Figure 5 -- 05_loits_breakdown/loits_breakdown.png
+\caption{Normalized LOITS stage breakdown on the CPU (top) and GPUs (bottom). Each implementation has four bars corresponding to $10^4$, $10^5$, $10^6$, and $10^7$ requested events, distinguished by hatch patterns. Forward and backward stages are distinguished by color. State packing is included in Flatten.}
+
+% Appendix -- appendix/cpu_smt.png
+\caption{CPU SMT sensitivity: ratio of mean iteration time at 128 and 64 hardware threads. Values above one indicate degradation with SMT.}

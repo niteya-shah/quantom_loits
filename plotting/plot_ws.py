@@ -56,7 +56,7 @@ def generate(input_root="results/training", output="results/plots/weak.png", sit
     total_width = 0.75
     width = total_width / len(selected)
 
-    fig, ax = plt.subplots(figsize=(6, 4), dpi=200)
+    fig, ax = plt.subplots(figsize=(6, 4), dpi=400)
     for sidx, (series, _ratio, values_by_thread) in enumerate(sorted(selected)):
         _site, backend, implementation = series
         xs = []
@@ -81,9 +81,9 @@ def generate(input_root="results/training", output="results/plots/weak.png", sit
     ax.legend(fontsize=9)
     fig.tight_layout()
 
-    output = Path(output)
+    output = Path(output).with_suffix(".png")
     output.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(output)
+    fig.savefig(output,dpi=400)
     plt.close(fig)
     print(output)
     return True

@@ -1,0 +1,911 @@
+QUANTOM_PHASE initialization
+Finished tracing stage for jit in 0.000185251 sec
+Compiling jit(stage) with global shapes and types (ShapedArray(int64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(stage) in 0.014684916 sec
+Finished XLA compilation of jit(stage) in 0.035889387 sec
+Finished tracing _threefry_seed for jit in 0.001695395 sec
+Compiling jit(_threefry_seed) with global shapes and types (ShapedArray(int64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(_threefry_seed) in 0.001227140 sec
+Finished XLA compilation of jit(_threefry_seed) in 0.064378738 sec
+Finished tracing _threefry_split for jit in 0.000567198 sec
+Compiling jit(_threefry_split) with global shapes and types (ShapedArray(uint32[2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(_threefry_split) in 0.006914616 sec
+Finished XLA compilation of jit(_threefry_split) in 0.154898405 sec
+Finished tracing unstack for jit in 0.000198364 sec
+Compiling jit(unstack) with global shapes and types (ShapedArray(uint32[3,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(unstack) in 0.000469446 sec
+Finished XLA compilation of jit(unstack) in 0.010463238 sec
+Finished tracing convert_element_type for jit in 0.000148058 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(float64[1,5]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000204325 sec
+Finished XLA compilation of jit(convert_element_type) in 0.008228779 sec
+Finished tracing _threefry_split for jit in 0.000449896 sec
+Compiling jit(_threefry_split) with global shapes and types (ShapedArray(uint32[2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(_threefry_split) in 0.005591393 sec
+Finished XLA compilation of jit(_threefry_split) in 0.166555882 sec
+Finished tracing dynamic_slice for jit in 0.000307322 sec
+Compiling jit(dynamic_slice) with global shapes and types (ShapedArray(key<fry>[6]), ShapedArray(int64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(dynamic_slice) in 0.001061916 sec
+Finished XLA compilation of jit(dynamic_slice) in 0.025258780 sec
+Finished tracing squeeze for jit in 0.000168562 sec
+Compiling jit(squeeze) with global shapes and types (ShapedArray(key<fry>[1]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(squeeze) in 0.000489950 sec
+Finished XLA compilation of jit(squeeze) in 0.009975672 sec
+Finished tracing _uniform for jit in 0.001980543 sec
+Compiling jit(_uniform) with global shapes and types (ShapedArray(key<fry>[]), ShapedArray(float64[], weak_type=True), ShapedArray(float64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_uniform) in 0.007125139 sec
+Finished XLA compilation of jit(_uniform) in 0.075344563 sec
+Finished tracing _uniform for jit in 0.001630783 sec
+Compiling jit(_uniform) with global shapes and types (ShapedArray(key<fry>[]), ShapedArray(float64[], weak_type=True), ShapedArray(float64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_uniform) in 0.007062435 sec
+Finished XLA compilation of jit(_uniform) in 0.077466488 sec
+Finished tracing _uniform for jit in 0.001342535 sec
+Compiling jit(_uniform) with global shapes and types (ShapedArray(key<fry>[]), ShapedArray(float64[], weak_type=True), ShapedArray(float64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_uniform) in 0.007363558 sec
+Finished XLA compilation of jit(_uniform) in 0.084768534 sec
+Finished tracing _uniform for jit in 0.001299381 sec
+Compiling jit(_uniform) with global shapes and types (ShapedArray(key<fry>[]), ShapedArray(float64[], weak_type=True), ShapedArray(float64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_uniform) in 0.009091139 sec
+Finished XLA compilation of jit(_uniform) in 0.086326599 sec
+Finished tracing _uniform for jit in 0.001288414 sec
+Compiling jit(_uniform) with global shapes and types (ShapedArray(key<fry>[]), ShapedArray(float64[], weak_type=True), ShapedArray(float64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_uniform) in 0.006858110 sec
+Finished XLA compilation of jit(_uniform) in 0.071805477 sec
+Finished tracing convert_element_type for jit in 0.000138760 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(float64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000344276 sec
+Finished XLA compilation of jit(convert_element_type) in 0.010171413 sec
+Finished tracing broadcast_in_dim for jit in 0.000179052 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000331640 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.018293619 sec
+Finished tracing convert_element_type for jit in 0.000134945 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000189781 sec
+Finished XLA compilation of jit(convert_element_type) in 0.008875370 sec
+Finished tracing broadcast_in_dim for jit in 0.000145674 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000374556 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.017840862 sec
+Finished tracing broadcast_in_dim for jit in 0.000145197 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000287533 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.018383265 sec
+Finished tracing broadcast_in_dim for jit in 0.000158548 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000289440 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.018823862 sec
+Finished tracing broadcast_in_dim for jit in 0.000145435 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000288963 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.018527269 sec
+Finished tracing broadcast_in_dim for jit in 0.000101328 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000364065 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009067297 sec
+Finished tracing theory for jit in 0.023428202 sec
+Compiling jit(theory) with global shapes and types (ShapedArray(float64[1,5]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(theory) in 0.005789757 sec
+Finished XLA compilation of jit(theory) in 0.179981232 sec
+Finished tracing allocation for jit in 0.001054287 sec
+Compiling jit(allocation) with global shapes and types (ShapedArray(float64[1,99,99]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(allocation) in 0.002749920 sec
+Finished XLA compilation of jit(allocation) in 0.028736830 sec
+Finished tracing _reduce_max for jit in 0.000424862 sec
+Compiling jit(_reduce_max) with global shapes and types (ShapedArray(int64[1,9801]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(_reduce_max) in 0.000411510 sec
+Finished XLA compilation of jit(_reduce_max) in 0.033670425 sec
+Finished tracing iota for jit in 0.000143766 sec
+Compiling jit(iota) with global shapes and types (). Argument mapping: ().
+Finished jaxpr to MLIR module conversion jit(iota) in 0.000312805 sec
+Finished XLA compilation of jit(iota) in 0.019464970 sec
+Finished tracing broadcast_in_dim for jit in 0.000173092 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int64[1,9801]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000312805 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009266615 sec
+Finished tracing less for jit in 0.000317335 sec
+Compiling jit(less) with global shapes and types (ShapedArray(int64[4]), ShapedArray(int64[1,9801,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(less) in 0.000468493 sec
+Finished XLA compilation of jit(less) in 0.021906376 sec
+Finished tracing dense_events for jit in 0.039550781 sec
+Compiling jit(dense_events) with global shapes and types (ShapedArray(float64[1,99,10]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,99,10]), ShapedArray(float64[1,99,99,10]), ShapedArray(bool[1,99,99]), ShapedArray(bool[1,9801,4]), ShapedArray(key<fry>[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(dense_events) in 0.024363518 sec
+Finished XLA compilation of jit(dense_events) in 0.313706398 sec
+Finished tracing add for jit in 0.000249863 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7111]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000569105 sec
+Finished XLA compilation of jit(add) in 0.030233383 sec
+Finished tracing select_n for jit in 0.000204802 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7111]), ShapedArray(int64[7111]), ShapedArray(int64[7111])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000441790 sec
+Finished XLA compilation of jit(select_n) in 0.022931576 sec
+Finished tracing _broadcast_arrays for jit in 0.000092745 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7111]), ShapedArray(int64[7111]), ShapedArray(int64[7111])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000253677 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009674788 sec
+Finished tracing convert_element_type for jit in 0.000154495 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7111]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000333071 sec
+Finished XLA compilation of jit(convert_element_type) in 0.019509315 sec
+Finished tracing broadcast_in_dim for jit in 0.000179052 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7111]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000309467 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009247065 sec
+Finished tracing concatenate for jit in 0.000158548 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7111,1]), ShapedArray(int32[7111,1]), ShapedArray(int32[7111,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.002227068 sec
+Finished XLA compilation of jit(concatenate) in 0.056919813 sec
+Finished tracing gather for jit in 0.000206232 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7111,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000500202 sec
+Finished XLA compilation of jit(gather) in 0.024801970 sec
+Finished tracing broadcast_in_dim for jit in 0.000177622 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7111,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000206470 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009373903 sec
+QUANTOM_PHASE warmup
+Finished tracing add for jit in 0.000157595 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7127]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000359058 sec
+Finished XLA compilation of jit(add) in 0.021458864 sec
+Finished tracing select_n for jit in 0.000162840 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7127]), ShapedArray(int64[7127]), ShapedArray(int64[7127])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000329971 sec
+Finished XLA compilation of jit(select_n) in 0.022373438 sec
+Finished tracing _broadcast_arrays for jit in 0.000078678 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7127]), ShapedArray(int64[7127]), ShapedArray(int64[7127])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000320673 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009547234 sec
+Finished tracing convert_element_type for jit in 0.000143766 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7127]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000298738 sec
+Finished XLA compilation of jit(convert_element_type) in 0.020287991 sec
+Finished tracing broadcast_in_dim for jit in 0.000171185 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7127]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000298023 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009443998 sec
+Finished tracing concatenate for jit in 0.000162601 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7127,1]), ShapedArray(int32[7127,1]), ShapedArray(int32[7127,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000304937 sec
+Finished XLA compilation of jit(concatenate) in 0.056496620 sec
+Finished tracing gather for jit in 0.000180244 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7127,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.001161814 sec
+Finished XLA compilation of jit(gather) in 0.024126530 sec
+Finished tracing broadcast_in_dim for jit in 0.000168324 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7127,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000212431 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009310484 sec
+Finished tracing discriminator_loss for jit in 0.035221577 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7127,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.020637274 sec
+Finished XLA compilation of jit(discriminator_loss) in 1.119945526 sec
+Finished tracing adam_step for jit in 0.013979197 sec
+Compiling jit(adam_step) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(int64[]), ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(adam_step) in 0.004539490 sec
+Finished XLA compilation of jit(adam_step) in 0.101643085 sec
+Compiling jit(theory) with global shapes and types (ShapedArray(float64[1,5]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(theory) in 0.007524490 sec
+Finished XLA compilation of jit(theory) in 0.168440819 sec
+Compiling jit(allocation) with global shapes and types (ShapedArray(float64[1,99,99]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(allocation) in 0.001153946 sec
+Finished XLA compilation of jit(allocation) in 0.030869246 sec
+Compiling jit(dense_events) with global shapes and types (ShapedArray(float64[1,99,10]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,99,10]), ShapedArray(float64[1,99,99,10]), ShapedArray(bool[1,99,99]), ShapedArray(bool[1,9801,4]), ShapedArray(key<fry>[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(dense_events) in 0.016985416 sec
+Finished XLA compilation of jit(dense_events) in 0.337941408 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7127,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.008020878 sec
+Finished XLA compilation of jit(generator_term) in 0.408318043 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7127,64]), ShapedArray(float64[7127,64]), ShapedArray(float64[7127,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7127,64]), ShapedArray(float64[7127,64]), ShapedArray(float64[7127,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7127,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002199888 sec
+Finished XLA compilation of jit(generator_term) in 0.356193542 sec
+Finished tracing broadcast_in_dim for jit in 0.000233173 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000498533 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.026313782 sec
+Finished tracing scatter-add for jit in 0.000187159 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7127,3]), ShapedArray(float64[7127,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000499487 sec
+Finished XLA compilation of jit(scatter-add) in 0.023916483 sec
+Compiling jit(dense_events) with global shapes and types (ShapedArray(float64[1,1,99,9]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,99,99,1]), ShapedArray(float64[1,1,99,9]), ShapedArray(float64[1,99,99,1]), ShapedArray(float64[1,1,99,9]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,99,99,1]), ShapedArray(float64[1,1,99,9]), ShapedArray(float64[1,99,99,1]), ShapedArray(float64[1,9801,9]), ShapedArray(float64[1,9801,9]), ShapedArray(float64[1,9801,9]), ShapedArray(int32[9801,4,1]), ShapedArray(float64[1,9801,4]), ShapedArray(int32[9801,4,1]), ShapedArray(float64[1,9801,4]), ShapedArray(float64[1,9801,9]), ShapedArray(float64[1,9801,9]), ShapedArray(float64[1,9801,9]), ShapedArray(int32[9801,4,1]), ShapedArray(float64[1,9801,4]), ShapedArray(int32[9801,4,1]), ShapedArray(float64[1,9801,4]), ShapedArray(float64[1,9801,4,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(dense_events) in 0.004491329 sec
+Finished XLA compilation of jit(dense_events) in 0.120387077 sec
+Compiling jit(theory) with global shapes and types (ShapedArray(float64[1,5]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,5]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,99,1,1]), ShapedArray(float64[1,1,99,10]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,99,99,10]), ShapedArray(float64[1,99,99,10])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(theory) in 0.002987623 sec
+Finished XLA compilation of jit(theory) in 0.349122286 sec
+Finished tracing adam_step for jit in 0.002699375 sec
+Compiling jit(adam_step) with global shapes and types (ShapedArray(float64[1,5]), ShapedArray(float64[1,5]), ShapedArray(int64[]), ShapedArray(float64[1,5]), ShapedArray(float64[1,5])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(adam_step) in 0.003483295 sec
+Finished XLA compilation of jit(adam_step) in 0.065546274 sec
+Finished tracing add for jit in 0.000217676 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7126]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000478983 sec
+Finished XLA compilation of jit(add) in 0.023092985 sec
+Finished tracing select_n for jit in 0.000174999 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7126]), ShapedArray(int64[7126]), ShapedArray(int64[7126])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000379562 sec
+Finished XLA compilation of jit(select_n) in 0.021748066 sec
+Finished tracing _broadcast_arrays for jit in 0.000085354 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7126]), ShapedArray(int64[7126]), ShapedArray(int64[7126])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000351667 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009978294 sec
+Finished tracing convert_element_type for jit in 0.000147820 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7126]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000319481 sec
+Finished XLA compilation of jit(convert_element_type) in 0.019252062 sec
+Finished tracing broadcast_in_dim for jit in 0.000175714 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7126]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000304222 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009653330 sec
+Finished tracing concatenate for jit in 0.000164747 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7126,1]), ShapedArray(int32[7126,1]), ShapedArray(int32[7126,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000318766 sec
+Finished XLA compilation of jit(concatenate) in 0.060796261 sec
+Finished tracing gather for jit in 0.000190973 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7126,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000494719 sec
+Finished XLA compilation of jit(gather) in 0.024248600 sec
+Finished tracing broadcast_in_dim for jit in 0.000175714 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7126,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000207424 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009342432 sec
+Finished tracing discriminator_loss for jit in 0.021851063 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7126,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017139912 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.790113449 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7126,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.008869648 sec
+Finished XLA compilation of jit(generator_term) in 0.432134390 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7126,64]), ShapedArray(float64[7126,64]), ShapedArray(float64[7126,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7126,64]), ShapedArray(float64[7126,64]), ShapedArray(float64[7126,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7126,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.004265785 sec
+Finished XLA compilation of jit(generator_term) in 0.352119207 sec
+Finished tracing scatter-add for jit in 0.000255823 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7126,3]), ShapedArray(float64[7126,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000633717 sec
+Finished XLA compilation of jit(scatter-add) in 0.031167269 sec
+Finished tracing add for jit in 0.000206470 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7125]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000451088 sec
+Finished XLA compilation of jit(add) in 0.021478653 sec
+Finished tracing select_n for jit in 0.000171900 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7125]), ShapedArray(int64[7125]), ShapedArray(int64[7125])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000355721 sec
+Finished XLA compilation of jit(select_n) in 0.020593166 sec
+Finished tracing _broadcast_arrays for jit in 0.000081301 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7125]), ShapedArray(int64[7125]), ShapedArray(int64[7125])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000238180 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009471416 sec
+Finished tracing convert_element_type for jit in 0.000145435 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7125]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000434399 sec
+Finished XLA compilation of jit(convert_element_type) in 0.018906355 sec
+Finished tracing broadcast_in_dim for jit in 0.000175238 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7125]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000317574 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009265184 sec
+Finished tracing concatenate for jit in 0.000176191 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7125,1]), ShapedArray(int32[7125,1]), ShapedArray(int32[7125,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000312567 sec
+Finished XLA compilation of jit(concatenate) in 0.063672543 sec
+Finished tracing gather for jit in 0.000210285 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7125,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000412464 sec
+Finished XLA compilation of jit(gather) in 0.023599386 sec
+Finished tracing broadcast_in_dim for jit in 0.000179291 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7125,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000310659 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009373903 sec
+Finished tracing discriminator_loss for jit in 0.021869898 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7125,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017062426 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.798932552 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7125,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.011279821 sec
+Finished XLA compilation of jit(generator_term) in 0.422948599 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7125,64]), ShapedArray(float64[7125,64]), ShapedArray(float64[7125,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7125,64]), ShapedArray(float64[7125,64]), ShapedArray(float64[7125,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7125,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002139330 sec
+Finished XLA compilation of jit(generator_term) in 0.342532396 sec
+Finished tracing scatter-add for jit in 0.000265837 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7125,3]), ShapedArray(float64[7125,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000722408 sec
+Finished XLA compilation of jit(scatter-add) in 0.027977228 sec
+Finished tracing add for jit in 0.000204325 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7123]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000440359 sec
+Finished XLA compilation of jit(add) in 0.021303177 sec
+Finished tracing select_n for jit in 0.000175238 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7123]), ShapedArray(int64[7123]), ShapedArray(int64[7123])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000358820 sec
+Finished XLA compilation of jit(select_n) in 0.019611120 sec
+Finished tracing _broadcast_arrays for jit in 0.000080585 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7123]), ShapedArray(int64[7123]), ShapedArray(int64[7123])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000232697 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009349585 sec
+Finished tracing convert_element_type for jit in 0.000152349 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7123]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000432968 sec
+Finished XLA compilation of jit(convert_element_type) in 0.017908573 sec
+Finished tracing broadcast_in_dim for jit in 0.000176430 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7123]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000313282 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009283066 sec
+Finished tracing concatenate for jit in 0.000171185 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7123,1]), ShapedArray(int32[7123,1]), ShapedArray(int32[7123,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000325441 sec
+Finished XLA compilation of jit(concatenate) in 0.063653231 sec
+Finished tracing gather for jit in 0.000212908 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7123,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000418425 sec
+Finished XLA compilation of jit(gather) in 0.024472237 sec
+Finished tracing broadcast_in_dim for jit in 0.000184059 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7123,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000314236 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009727478 sec
+Finished tracing discriminator_loss for jit in 0.022218943 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7123,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.019586325 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.812500238 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7123,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.009522438 sec
+Finished XLA compilation of jit(generator_term) in 0.411757231 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7123,64]), ShapedArray(float64[7123,64]), ShapedArray(float64[7123,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7123,64]), ShapedArray(float64[7123,64]), ShapedArray(float64[7123,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7123,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.001870155 sec
+Finished XLA compilation of jit(generator_term) in 0.341692924 sec
+Finished tracing scatter-add for jit in 0.000247478 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7123,3]), ShapedArray(float64[7123,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000653267 sec
+Finished XLA compilation of jit(scatter-add) in 0.030745506 sec
+Finished tracing add for jit in 0.000231504 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7120]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000504732 sec
+Finished XLA compilation of jit(add) in 0.022045612 sec
+Finished tracing select_n for jit in 0.000189066 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7120]), ShapedArray(int64[7120]), ShapedArray(int64[7120])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000387669 sec
+Finished XLA compilation of jit(select_n) in 0.020488024 sec
+Finished tracing _broadcast_arrays for jit in 0.000085115 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7120]), ShapedArray(int64[7120]), ShapedArray(int64[7120])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000246763 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009849787 sec
+Finished tracing convert_element_type for jit in 0.000149727 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7120]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000439644 sec
+Finished XLA compilation of jit(convert_element_type) in 0.018878222 sec
+Finished tracing broadcast_in_dim for jit in 0.000175953 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7120]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000301123 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009252310 sec
+Finished tracing concatenate for jit in 0.000164747 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7120,1]), ShapedArray(int32[7120,1]), ShapedArray(int32[7120,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000315666 sec
+Finished XLA compilation of jit(concatenate) in 0.055133820 sec
+Finished tracing gather for jit in 0.000209093 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7120,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000404596 sec
+Finished XLA compilation of jit(gather) in 0.026150227 sec
+Finished tracing broadcast_in_dim for jit in 0.000173330 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7120,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.002259493 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009905815 sec
+Finished tracing discriminator_loss for jit in 0.022184372 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7120,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017885447 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.883117437 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7120,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.052501202 sec
+Finished XLA compilation of jit(generator_term) in 0.396147966 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7120,64]), ShapedArray(float64[7120,64]), ShapedArray(float64[7120,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7120,64]), ShapedArray(float64[7120,64]), ShapedArray(float64[7120,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7120,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002260685 sec
+Finished XLA compilation of jit(generator_term) in 0.321926594 sec
+Finished tracing scatter-add for jit in 0.000356197 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7120,3]), ShapedArray(float64[7120,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000827789 sec
+Finished XLA compilation of jit(scatter-add) in 0.031315327 sec
+QUANTOM_PHASE measurement
+Finished tracing add for jit in 0.000160933 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7124]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000501394 sec
+Finished XLA compilation of jit(add) in 0.026308537 sec
+Finished tracing select_n for jit in 0.000159264 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7124]), ShapedArray(int64[7124]), ShapedArray(int64[7124])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000388622 sec
+Finished XLA compilation of jit(select_n) in 0.021232128 sec
+Finished tracing _broadcast_arrays for jit in 0.000080109 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7124]), ShapedArray(int64[7124]), ShapedArray(int64[7124])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000240564 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009375095 sec
+Finished tracing convert_element_type for jit in 0.000151396 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7124]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000326872 sec
+Finished XLA compilation of jit(convert_element_type) in 0.020071745 sec
+Finished tracing broadcast_in_dim for jit in 0.000176907 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7124]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000310659 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009210587 sec
+Finished tracing concatenate for jit in 0.000166416 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7124,1]), ShapedArray(int32[7124,1]), ShapedArray(int32[7124,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000329256 sec
+Finished XLA compilation of jit(concatenate) in 0.056819439 sec
+Finished tracing gather for jit in 0.000194073 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7124,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.002331734 sec
+Finished XLA compilation of jit(gather) in 0.026031256 sec
+Finished tracing broadcast_in_dim for jit in 0.000186682 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7124,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000222683 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009441376 sec
+Finished tracing discriminator_loss for jit in 0.022303343 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7124,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017521381 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.799810886 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7124,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.009308338 sec
+Finished XLA compilation of jit(generator_term) in 0.410454035 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7124,64]), ShapedArray(float64[7124,64]), ShapedArray(float64[7124,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7124,64]), ShapedArray(float64[7124,64]), ShapedArray(float64[7124,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7124,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002191782 sec
+Finished XLA compilation of jit(generator_term) in 0.344980717 sec
+Finished tracing scatter-add for jit in 0.000358343 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7124,3]), ShapedArray(float64[7124,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000855207 sec
+Finished XLA compilation of jit(scatter-add) in 0.032243013 sec
+Finished tracing add for jit in 0.000177622 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7115]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000494003 sec
+Finished XLA compilation of jit(add) in 0.022505999 sec
+Finished tracing select_n for jit in 0.000175953 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7115]), ShapedArray(int64[7115]), ShapedArray(int64[7115])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000381947 sec
+Finished XLA compilation of jit(select_n) in 0.020727634 sec
+Finished tracing _broadcast_arrays for jit in 0.000086784 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7115]), ShapedArray(int64[7115]), ShapedArray(int64[7115])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000240326 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009855270 sec
+Finished tracing convert_element_type for jit in 0.000141859 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7115]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.001014233 sec
+Finished XLA compilation of jit(convert_element_type) in 0.018273115 sec
+Finished tracing broadcast_in_dim for jit in 0.000174522 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7115]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000316143 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009615660 sec
+Finished tracing concatenate for jit in 0.000165224 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7115,1]), ShapedArray(int32[7115,1]), ShapedArray(int32[7115,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.002290010 sec
+Finished XLA compilation of jit(concatenate) in 0.061837435 sec
+Finished tracing gather for jit in 0.000218391 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7115,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000399590 sec
+Finished XLA compilation of jit(gather) in 0.023298502 sec
+Finished tracing broadcast_in_dim for jit in 0.000179529 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7115,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000306845 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009084225 sec
+Finished tracing discriminator_loss for jit in 0.021255732 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7115,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017920971 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.795239210 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7115,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.009045124 sec
+Finished XLA compilation of jit(generator_term) in 0.433334112 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7115,64]), ShapedArray(float64[7115,64]), ShapedArray(float64[7115,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7115,64]), ShapedArray(float64[7115,64]), ShapedArray(float64[7115,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7115,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002448082 sec
+Finished XLA compilation of jit(generator_term) in 0.355454206 sec
+Finished tracing scatter-add for jit in 0.000367165 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7115,3]), ShapedArray(float64[7115,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000837564 sec
+Finished XLA compilation of jit(scatter-add) in 0.033263683 sec
+Finished tracing add for jit in 0.000236034 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7119]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000488758 sec
+Finished XLA compilation of jit(add) in 0.023543596 sec
+Finished tracing select_n for jit in 0.000186682 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7119]), ShapedArray(int64[7119]), ShapedArray(int64[7119])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000390768 sec
+Finished XLA compilation of jit(select_n) in 0.022245169 sec
+Finished tracing _broadcast_arrays for jit in 0.000091076 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7119]), ShapedArray(int64[7119]), ShapedArray(int64[7119])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000250101 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.010133743 sec
+Finished tracing convert_element_type for jit in 0.000146866 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7119]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000445604 sec
+Finished XLA compilation of jit(convert_element_type) in 0.020365953 sec
+Finished tracing broadcast_in_dim for jit in 0.000177145 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7119]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.002238512 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.010078669 sec
+Finished tracing concatenate for jit in 0.000173092 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7119,1]), ShapedArray(int32[7119,1]), ShapedArray(int32[7119,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000317335 sec
+Finished XLA compilation of jit(concatenate) in 0.057772398 sec
+Finished tracing gather for jit in 0.000198841 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7119,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000386477 sec
+Finished XLA compilation of jit(gather) in 0.024238348 sec
+Finished tracing broadcast_in_dim for jit in 0.000177860 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7119,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000306368 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009506226 sec
+Finished tracing discriminator_loss for jit in 0.021799564 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7119,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.016992569 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.794043064 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7119,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.009532928 sec
+Finished XLA compilation of jit(generator_term) in 0.421066999 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7119,64]), ShapedArray(float64[7119,64]), ShapedArray(float64[7119,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7119,64]), ShapedArray(float64[7119,64]), ShapedArray(float64[7119,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7119,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.001829863 sec
+Finished XLA compilation of jit(generator_term) in 0.346354485 sec
+Finished tracing scatter-add for jit in 0.000262976 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7119,3]), ShapedArray(float64[7119,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000643969 sec
+Finished XLA compilation of jit(scatter-add) in 0.029670954 sec
+Finished tracing add for jit in 0.000205517 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7121]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000439167 sec
+Finished XLA compilation of jit(add) in 0.021411657 sec
+Finished tracing select_n for jit in 0.000176191 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7121]), ShapedArray(int64[7121]), ShapedArray(int64[7121])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000365973 sec
+Finished XLA compilation of jit(select_n) in 0.020638466 sec
+Finished tracing _broadcast_arrays for jit in 0.000084400 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7121]), ShapedArray(int64[7121]), ShapedArray(int64[7121])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000233889 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009428263 sec
+Finished tracing convert_element_type for jit in 0.000154495 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7121]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.002398014 sec
+Finished XLA compilation of jit(convert_element_type) in 0.019061327 sec
+Finished tracing broadcast_in_dim for jit in 0.000191689 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7121]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000319719 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009236574 sec
+Finished tracing concatenate for jit in 0.000180721 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7121,1]), ShapedArray(int32[7121,1]), ShapedArray(int32[7121,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000318766 sec
+Finished XLA compilation of jit(concatenate) in 0.055530787 sec
+Finished tracing gather for jit in 0.000206947 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7121,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000401258 sec
+Finished XLA compilation of jit(gather) in 0.023420334 sec
+Finished tracing broadcast_in_dim for jit in 0.000183344 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7121,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000303507 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009452581 sec
+Finished tracing discriminator_loss for jit in 0.021468639 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7121,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017888069 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.808600426 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7121,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.009904623 sec
+Finished XLA compilation of jit(generator_term) in 0.432805777 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7121,64]), ShapedArray(float64[7121,64]), ShapedArray(float64[7121,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7121,64]), ShapedArray(float64[7121,64]), ShapedArray(float64[7121,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7121,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002215862 sec
+Finished XLA compilation of jit(generator_term) in 0.345490694 sec
+Finished tracing scatter-add for jit in 0.000272512 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7121,3]), ShapedArray(float64[7121,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000865459 sec
+Finished XLA compilation of jit(scatter-add) in 0.030917645 sec
+Finished tracing add for jit in 0.000237942 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7122]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000494719 sec
+Finished XLA compilation of jit(add) in 0.022905350 sec
+Finished tracing select_n for jit in 0.000192404 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7122]), ShapedArray(int64[7122]), ShapedArray(int64[7122])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000376463 sec
+Finished XLA compilation of jit(select_n) in 0.021520615 sec
+Finished tracing _broadcast_arrays for jit in 0.000094891 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7122]), ShapedArray(int64[7122]), ShapedArray(int64[7122])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.002235651 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.010055780 sec
+Finished tracing convert_element_type for jit in 0.000169754 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7122]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000450373 sec
+Finished XLA compilation of jit(convert_element_type) in 0.020545721 sec
+Finished tracing broadcast_in_dim for jit in 0.000182390 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7122]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000317335 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009184837 sec
+Finished tracing concatenate for jit in 0.000176191 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7122,1]), ShapedArray(int32[7122,1]), ShapedArray(int32[7122,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000308514 sec
+Finished XLA compilation of jit(concatenate) in 0.059837341 sec
+Finished tracing gather for jit in 0.000216246 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7122,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000418663 sec
+Finished XLA compilation of jit(gather) in 0.027647734 sec
+Finished tracing broadcast_in_dim for jit in 0.000180006 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7122,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000315189 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009494305 sec
+Finished tracing discriminator_loss for jit in 0.022156000 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7122,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017014265 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.815384150 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7122,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.009733915 sec
+Finished XLA compilation of jit(generator_term) in 0.542197227 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7122,64]), ShapedArray(float64[7122,64]), ShapedArray(float64[7122,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7122,64]), ShapedArray(float64[7122,64]), ShapedArray(float64[7122,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7122,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002435207 sec
+Finished XLA compilation of jit(generator_term) in 0.363662958 sec
+Finished tracing scatter-add for jit in 0.000316143 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7122,3]), ShapedArray(float64[7122,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000787020 sec
+Finished XLA compilation of jit(scatter-add) in 0.031876802 sec
+Finished tracing add for jit in 0.000222445 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7117]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000489235 sec
+Finished XLA compilation of jit(add) in 0.023062229 sec
+Finished tracing select_n for jit in 0.000185490 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7117]), ShapedArray(int64[7117]), ShapedArray(int64[7117])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.002452135 sec
+Finished XLA compilation of jit(select_n) in 0.022490025 sec
+Finished tracing _broadcast_arrays for jit in 0.000093460 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7117]), ShapedArray(int64[7117]), ShapedArray(int64[7117])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000252485 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009790421 sec
+Finished tracing convert_element_type for jit in 0.000162601 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7117]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000438452 sec
+Finished XLA compilation of jit(convert_element_type) in 0.020101070 sec
+Finished tracing broadcast_in_dim for jit in 0.000185490 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7117]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000312567 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009205341 sec
+Finished tracing concatenate for jit in 0.000177860 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7117,1]), ShapedArray(int32[7117,1]), ShapedArray(int32[7117,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000312567 sec
+Finished XLA compilation of jit(concatenate) in 0.067368507 sec
+Finished tracing gather for jit in 0.000201225 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7117,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000410318 sec
+Finished XLA compilation of jit(gather) in 0.026009798 sec
+Finished tracing broadcast_in_dim for jit in 0.000186205 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7117,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000305653 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009747744 sec
+Finished tracing discriminator_loss for jit in 0.021453381 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7117,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017647266 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.816959620 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7117,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.009331226 sec
+Finished XLA compilation of jit(generator_term) in 0.440925360 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7117,64]), ShapedArray(float64[7117,64]), ShapedArray(float64[7117,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7117,64]), ShapedArray(float64[7117,64]), ShapedArray(float64[7117,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7117,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002291203 sec
+Finished XLA compilation of jit(generator_term) in 0.361578941 sec
+Finished tracing scatter-add for jit in 0.000359297 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7117,3]), ShapedArray(float64[7117,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000853539 sec
+Finished XLA compilation of jit(scatter-add) in 0.032507181 sec
+Finished tracing add for jit in 0.000235796 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7118]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.002799034 sec
+Finished XLA compilation of jit(add) in 0.022347927 sec
+Finished tracing select_n for jit in 0.000197172 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7118]), ShapedArray(int64[7118]), ShapedArray(int64[7118])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000373840 sec
+Finished XLA compilation of jit(select_n) in 0.020395517 sec
+Finished tracing _broadcast_arrays for jit in 0.000087500 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7118]), ShapedArray(int64[7118]), ShapedArray(int64[7118])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000238895 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009633780 sec
+Finished tracing convert_element_type for jit in 0.000153542 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7118]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000429153 sec
+Finished XLA compilation of jit(convert_element_type) in 0.019074917 sec
+Finished tracing broadcast_in_dim for jit in 0.000178337 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7118]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000314713 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009302855 sec
+Finished tracing concatenate for jit in 0.000171423 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7118,1]), ShapedArray(int32[7118,1]), ShapedArray(int32[7118,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000316620 sec
+Finished XLA compilation of jit(concatenate) in 0.063187838 sec
+Finished tracing gather for jit in 0.000198364 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7118,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000407934 sec
+Finished XLA compilation of jit(gather) in 0.024331331 sec
+Finished tracing broadcast_in_dim for jit in 0.000175953 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7118,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000301361 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009627342 sec
+Finished tracing discriminator_loss for jit in 0.021924973 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7118,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017110825 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.827462673 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7118,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.010313034 sec
+Finished XLA compilation of jit(generator_term) in 0.430210352 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7118,64]), ShapedArray(float64[7118,64]), ShapedArray(float64[7118,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7118,64]), ShapedArray(float64[7118,64]), ShapedArray(float64[7118,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7118,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.071828842 sec
+Finished XLA compilation of jit(generator_term) in 0.340372324 sec
+Finished tracing scatter-add for jit in 0.000269890 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7118,3]), ShapedArray(float64[7118,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.002715826 sec
+Finished XLA compilation of jit(scatter-add) in 0.029969692 sec
+Finished tracing add for jit in 0.000229359 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7116]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000568390 sec
+Finished XLA compilation of jit(add) in 0.024385452 sec
+Finished tracing select_n for jit in 0.000241518 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7116]), ShapedArray(int64[7116]), ShapedArray(int64[7116])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000537634 sec
+Finished XLA compilation of jit(select_n) in 0.023808956 sec
+Finished tracing _broadcast_arrays for jit in 0.000115633 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7116]), ShapedArray(int64[7116]), ShapedArray(int64[7116])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000385046 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.010675669 sec
+Finished tracing convert_element_type for jit in 0.000361681 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7116]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000379801 sec
+Finished XLA compilation of jit(convert_element_type) in 0.021517754 sec
+Finished tracing broadcast_in_dim for jit in 0.000264406 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7116]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000514507 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.010606527 sec
+Finished tracing concatenate for jit in 0.000193357 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7116,1]), ShapedArray(int32[7116,1]), ShapedArray(int32[7116,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000374794 sec
+Finished XLA compilation of jit(concatenate) in 0.063761473 sec
+Finished tracing gather for jit in 0.000201225 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7116,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000407457 sec
+Finished XLA compilation of jit(gather) in 0.024572134 sec
+Finished tracing broadcast_in_dim for jit in 0.000304699 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7116,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000213861 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009589434 sec
+Finished tracing discriminator_loss for jit in 0.021935225 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7116,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017657042 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.821501493 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7116,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.008045197 sec
+Finished XLA compilation of jit(generator_term) in 0.433543921 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7116,64]), ShapedArray(float64[7116,64]), ShapedArray(float64[7116,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7116,64]), ShapedArray(float64[7116,64]), ShapedArray(float64[7116,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7116,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.004673719 sec
+Finished XLA compilation of jit(generator_term) in 0.345334053 sec
+Finished tracing scatter-add for jit in 0.000316858 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7116,3]), ShapedArray(float64[7116,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000775814 sec
+Finished XLA compilation of jit(scatter-add) in 0.033072710 sec
+Finished tracing add for jit in 0.000179052 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7113]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000488520 sec
+Finished XLA compilation of jit(add) in 0.024101973 sec
+Finished tracing select_n for jit in 0.000181198 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7113]), ShapedArray(int64[7113]), ShapedArray(int64[7113])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000390053 sec
+Finished XLA compilation of jit(select_n) in 0.022065639 sec
+Finished tracing _broadcast_arrays for jit in 0.000082731 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7113]), ShapedArray(int64[7113]), ShapedArray(int64[7113])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000239849 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009844065 sec
+Finished tracing convert_element_type for jit in 0.000146389 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7113]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000314236 sec
+Finished XLA compilation of jit(convert_element_type) in 0.019885302 sec
+Finished tracing broadcast_in_dim for jit in 0.000172853 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7113]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000314236 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009679317 sec
+Finished tracing concatenate for jit in 0.000164032 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7113,1]), ShapedArray(int32[7113,1]), ShapedArray(int32[7113,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000323057 sec
+Finished XLA compilation of jit(concatenate) in 0.060368299 sec
+Finished tracing gather for jit in 0.000198603 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7113,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000414610 sec
+Finished XLA compilation of jit(gather) in 0.026001453 sec
+Finished tracing broadcast_in_dim for jit in 0.000174046 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7113,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000212669 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009556293 sec
+Finished tracing discriminator_loss for jit in 0.021753073 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7113,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017036200 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.796203852 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7113,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.009726286 sec
+Finished XLA compilation of jit(generator_term) in 0.416547060 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7113,64]), ShapedArray(float64[7113,64]), ShapedArray(float64[7113,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7113,64]), ShapedArray(float64[7113,64]), ShapedArray(float64[7113,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7113,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.001892090 sec
+Finished XLA compilation of jit(generator_term) in 0.348668098 sec
+Finished tracing scatter-add for jit in 0.000284910 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7113,3]), ShapedArray(float64[7113,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000656128 sec
+Finished XLA compilation of jit(scatter-add) in 0.027771473 sec
+Finished tracing add for jit in 0.000200033 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7109]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000432730 sec
+Finished XLA compilation of jit(add) in 0.021800518 sec
+Finished tracing select_n for jit in 0.000170231 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7109]), ShapedArray(int64[7109]), ShapedArray(int64[7109])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000365973 sec
+Finished XLA compilation of jit(select_n) in 0.020737886 sec
+Finished tracing _broadcast_arrays for jit in 0.000084877 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7109]), ShapedArray(int64[7109]), ShapedArray(int64[7109])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000236273 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009423494 sec
+Finished tracing convert_element_type for jit in 0.000159740 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7109]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000435114 sec
+Finished XLA compilation of jit(convert_element_type) in 0.018925190 sec
+Finished tracing broadcast_in_dim for jit in 0.000178576 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7109]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000313997 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009262323 sec
+Finished tracing concatenate for jit in 0.000172138 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7109,1]), ShapedArray(int32[7109,1]), ShapedArray(int32[7109,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000318050 sec
+Finished XLA compilation of jit(concatenate) in 0.065629959 sec
+Finished tracing gather for jit in 0.000213146 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7109,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000424147 sec
+Finished XLA compilation of jit(gather) in 0.025775194 sec
+Finished tracing broadcast_in_dim for jit in 0.000196457 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7109,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000325441 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009774685 sec
+Finished tracing discriminator_loss for jit in 0.021883726 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7109,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.018835306 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.818885088 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7109,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.009409189 sec
+Finished XLA compilation of jit(generator_term) in 0.430586100 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7109,64]), ShapedArray(float64[7109,64]), ShapedArray(float64[7109,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7109,64]), ShapedArray(float64[7109,64]), ShapedArray(float64[7109,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7109,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002202749 sec
+Finished XLA compilation of jit(generator_term) in 0.357712746 sec
+Finished tracing scatter-add for jit in 0.000259399 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7109,3]), ShapedArray(float64[7109,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000648975 sec
+Finished XLA compilation of jit(scatter-add) in 0.030424833 sec
+Finished tracing add for jit in 0.000154257 sec
+Compiling jit(add) with global shapes and types (ShapedArray(int64[7114]), ShapedArray(int64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(add) in 0.000505686 sec
+Finished XLA compilation of jit(add) in 0.021776438 sec
+Finished tracing select_n for jit in 0.000173330 sec
+Compiling jit(select_n) with global shapes and types (ShapedArray(bool[7114]), ShapedArray(int64[7114]), ShapedArray(int64[7114])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(select_n) in 0.000406027 sec
+Finished XLA compilation of jit(select_n) in 0.020030975 sec
+Finished tracing _broadcast_arrays for jit in 0.000083208 sec
+Compiling jit(_broadcast_arrays) with global shapes and types (ShapedArray(int64[7114]), ShapedArray(int64[7114]), ShapedArray(int64[7114])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(_broadcast_arrays) in 0.000242949 sec
+Finished XLA compilation of jit(_broadcast_arrays) in 0.009488583 sec
+Finished tracing convert_element_type for jit in 0.000144958 sec
+Compiling jit(convert_element_type) with global shapes and types (ShapedArray(int64[7114]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(convert_element_type) in 0.000424623 sec
+Finished XLA compilation of jit(convert_element_type) in 0.017888784 sec
+Finished tracing broadcast_in_dim for jit in 0.000182152 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(int32[7114]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.000316620 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009230375 sec
+Finished tracing concatenate for jit in 0.000170469 sec
+Compiling jit(concatenate) with global shapes and types (ShapedArray(int32[7114,1]), ShapedArray(int32[7114,1]), ShapedArray(int32[7114,1])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(concatenate) in 0.000331163 sec
+Finished XLA compilation of jit(concatenate) in 0.062623262 sec
+Finished tracing gather for jit in 0.000201225 sec
+Compiling jit(gather) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7114,3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(gather) in 0.000417233 sec
+Finished XLA compilation of jit(gather) in 0.024529696 sec
+Finished tracing broadcast_in_dim for jit in 0.000175238 sec
+Compiling jit(broadcast_in_dim) with global shapes and types (ShapedArray(float64[7114,2]),). Argument mapping: (UnspecifiedValue,).
+Finished jaxpr to MLIR module conversion jit(broadcast_in_dim) in 0.002235889 sec
+Finished XLA compilation of jit(broadcast_in_dim) in 0.009470701 sec
+Finished tracing discriminator_loss for jit in 0.021739721 sec
+Compiling jit(discriminator_loss) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7111,2]), ShapedArray(float64[7114,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(discriminator_loss) in 0.017374754 sec
+Finished XLA compilation of jit(discriminator_loss) in 0.836217403 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[64]), ShapedArray(float64[64,64]), ShapedArray(float64[64]), ShapedArray(float64[64,1]), ShapedArray(float64[1]), ShapedArray(float64[7114,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.008104086 sec
+Finished XLA compilation of jit(generator_term) in 0.431386948 sec
+Compiling jit(generator_term) with global shapes and types (ShapedArray(float64[2,64]), ShapedArray(float64[7114,64]), ShapedArray(float64[7114,64]), ShapedArray(float64[7114,64]), ShapedArray(float64[64,64]), ShapedArray(float64[7114,64]), ShapedArray(float64[7114,64]), ShapedArray(float64[7114,64]), ShapedArray(float64[64,1]), ShapedArray(float64[7114,1]), ShapedArray(float64[])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(generator_term) in 0.002201319 sec
+Finished XLA compilation of jit(generator_term) in 0.350868940 sec
+Finished tracing scatter-add for jit in 0.000349760 sec
+Compiling jit(scatter-add) with global shapes and types (ShapedArray(float64[1,9801,4,2]), ShapedArray(int32[7114,3]), ShapedArray(float64[7114,2])). Argument mapping: (UnspecifiedValue, UnspecifiedValue, UnspecifiedValue).
+Finished jaxpr to MLIR module conversion jit(scatter-add) in 0.000850439 sec
+Finished XLA compilation of jit(scatter-add) in 0.033429146 sec
+QUANTOM_PHASE complete

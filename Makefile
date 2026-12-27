@@ -164,7 +164,7 @@ list-backends:
 	$(PYTHON) benchmark_training.py --device $(DEVICE) --list-backends
 
 plots:
-	$(PYTHON) -m plotting.plot_all --input results/training
+	$(PYTHON) -m plotting.plot_all
 
 plot-cpu:
 	$(PYTHON) -m plotting.plot_cpu

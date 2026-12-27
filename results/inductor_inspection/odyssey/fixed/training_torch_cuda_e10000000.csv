@@ -1,0 +1,3 @@
+site,experiment,backend,implementation,device,events,threads,grid_size,cdf_points,warmup,iterations,seed,generator_discriminator_gradients,compilation,rng_dtype,region,occurrence,wall_ms,generated_events
+odyssey,fixed,torch,torch,cuda,10000000,,100,10,2,2,0,disabled,regional,float64,gan::training_iteration,0,1447.9673269670457,9995452
+odyssey,fixed,torch,torch,cuda,10000000,,100,10,2,2,0,disabled,regional,float64,gan::training_iteration,1,1447.6433449890465,9995413

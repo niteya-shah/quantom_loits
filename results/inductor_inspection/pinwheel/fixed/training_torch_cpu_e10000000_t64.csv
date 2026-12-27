@@ -1,0 +1,3 @@
+site,experiment,backend,implementation,device,events,threads,grid_size,cdf_points,warmup,iterations,seed,generator_discriminator_gradients,compilation,rng_dtype,region,occurrence,wall_ms,generated_events
+pinwheel,fixed,torch,torch,cpu,10000000,64,100,10,2,2,0,disabled,regional,float64,gan::training_iteration,0,16603.197254240513,9995413
+pinwheel,fixed,torch,torch,cpu,10000000,64,100,10,2,2,0,disabled,regional,float64,gan::training_iteration,1,16620.23390829563,9995442
