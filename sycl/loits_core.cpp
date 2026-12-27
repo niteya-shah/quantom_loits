@@ -1,5 +1,6 @@
 #include "loits_core.hpp"
 #include "runtime.hpp"
+#include "usm_diagnostics.hpp"
 
 #include "../rng/philox.hpp"
 
@@ -79,10 +80,14 @@ Allocation allocate_counts(const double* QUANTOM_RESTRICT weights,
                            const Shape& s) {
   const int64_t n = s.batch * s.cells;
 
+  QUANTOM_USM_TIMER("allocation");
   auto& q = queue();
+  QUANTOM_USM_MARK("queue");
   int64_t* result = sycl::malloc_shared<int64_t>(2, q);
+  QUANTOM_USM_MARK("malloc_shared");
   result[0] = 0;
   result[1] = 0;
+  QUANTOM_USM_MARK("host_init");
   const double scale = static_cast<double>(n_events);
 
   q.single_task([=]() {
@@ -98,10 +103,14 @@ Allocation allocate_counts(const double* QUANTOM_RESTRICT weights,
     result[0] = nmax;
     result[1] = active;
   });
+  QUANTOM_USM_MARK("submit");
   q.wait_and_throw();
+  QUANTOM_USM_MARK("wait");
 
   const Allocation allocation{result[0], result[1]};
+  QUANTOM_USM_MARK("host_read");
   sycl::free(result, q);
+  QUANTOM_USM_MARK("free");
   return allocation;
 }
 
@@ -302,7 +311,9 @@ int64_t compact_specialized(const double* QUANTOM_RESTRICT dense_x,
   constexpr int64_t tile_size = static_cast<int64_t>(TEAM_SIZE) * ITEMS_PER_LANE;
   const int64_t global_cells = s.batch * s.cells;
   const int64_t slots_per_batch = s.cells * nmax;
+  QUANTOM_USM_TIMER("compaction");
   auto& q = queue();
+  QUANTOM_USM_MARK("queue");
   const sycl::nd_range<1> launch{
       sycl::range<1>(static_cast<size_t>(global_cells) * TEAM_SIZE),
       sycl::range<1>(TEAM_SIZE)};
@@ -343,8 +354,11 @@ int64_t compact_specialized(const double* QUANTOM_RESTRICT dense_x,
     }
   });
 
+  QUANTOM_USM_MARK("count_submit");
   int64_t* valid_shared = sycl::malloc_shared<int64_t>(1, q);
+  QUANTOM_USM_MARK("malloc_shared");
   *valid_shared = 0;
+  QUANTOM_USM_MARK("host_init");
   q.single_task([=]() {
     int64_t prefix = 0;
     for (int64_t cell = 0; cell < global_cells; ++cell) {
@@ -355,9 +369,13 @@ int64_t compact_specialized(const double* QUANTOM_RESTRICT dense_x,
     row_offsets[global_cells] = prefix;
     *valid_shared = prefix;
   });
+  QUANTOM_USM_MARK("prefix_submit");
   q.wait_and_throw();
+  QUANTOM_USM_MARK("wait");
   const int64_t valid = *valid_shared;
+  QUANTOM_USM_MARK("host_read");
   sycl::free(valid_shared, q);
+  QUANTOM_USM_MARK("free");
 
   if (valid > 0) {
     q.parallel_for(launch, [=](sycl::nd_item<1> item) {
@@ -417,6 +435,11 @@ int64_t compact_specialized(const double* QUANTOM_RESTRICT dense_x,
       }
     });
   }
+  QUANTOM_USM_MARK("scatter_submit");
+#ifdef QUANTOM_SYCL_USM_DIAGNOSTICS
+  q.wait_and_throw();
+  QUANTOM_USM_MARK("scatter_wait");
+#endif
   return valid;
 }
 

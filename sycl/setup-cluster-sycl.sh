@@ -474,6 +474,16 @@ if [[ "$SITE" != "aurora" ]]; then
     fi
 fi
 
+if [[ "${QUANTOM_SYCL_USM_DIAGNOSTICS:-0}" == 1 ]]; then
+    if [[ "$GPU_BACKEND" != cuda ]]; then
+        echo "USM diagnostics are supported on the H200 only." >&2
+        exit 2
+    fi
+    ACPP_VARIANT="$ACPP_VARIANT-usm-diag"
+    DPCPP_VARIANT="$DPCPP_VARIANT-usm-diag"
+    export SYCL_EXTRA_FLAGS="${SYCL_EXTRA_FLAGS:-} -DQUANTOM_SYCL_USM_DIAGNOSTICS=1"
+fi
+
 if [[ "$REQUESTED" != "dpcpp" ]]; then build_acpp_backend; fi
 if [[ "$REQUESTED" != "acpp" ]]; then build_dpcpp_backend; fi
 
