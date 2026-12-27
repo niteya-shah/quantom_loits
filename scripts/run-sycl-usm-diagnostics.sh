@@ -41,6 +41,15 @@ for backend in dpcpp acpp; do
             cat "$OUTPUT/${backend}_e${events}.log" >&2
             exit 1
         }
+        log="$OUTPUT/${backend}_e${events}.log"
+        expected=$((1 + 2 * (WARMUP + ITERS)))
+        for region in allocation compaction; do
+            actual=$(grep -c "^QUANTOM_USM,$region," "$log" || true)
+            if [[ "$actual" != "$expected" ]]; then
+                echo "$log: $region: expected $expected calls, got $actual" >&2
+                exit 1
+            fi
+        done
     done
 done
 

@@ -148,6 +148,11 @@ rm -f \
   "$BUILD/target.txt" \
   "$BUILD/architecture.txt"
 read -r -a EXTRA <<< "${SYCL_EXTRA_FLAGS:-}"
+DIAGNOSTIC_FLAGS=()
+if [[ "$VARIANT" == *-usm-diag ]]; then
+  DIAGNOSTIC_FLAGS=(-DQUANTOM_SYCL_USM_DIAGNOSTICS=1)
+  echo "USM diagnostics enabled: $VARIANT"
+fi
 HOST_FLAGS=()
 if [[ -n "${ACPP_GCC_INSTALL_DIR:-}" ]]; then
   HOST_FLAGS+=("--gcc-install-dir=$ACPP_GCC_INSTALL_DIR")
@@ -178,11 +183,17 @@ fi
   "${LIBSPIRV_FLAGS[@]}" \
   -I"$ROOT" \
   "${EXTRA[@]}" \
+  "${DIAGNOSTIC_FLAGS[@]}" \
   "${RPATH_FLAGS[@]}" \
   "$HERE/loits_core.cpp" "$HERE/runtime.cpp" \
   "${HIP_LINK_FLAGS[@]}" \
   -Wl,-soname,libquantom_loits_sycl.so \
   -o "$BUILD/libquantom_loits_sycl.so"
+
+if [[ "$VARIANT" == *-usm-diag ]] && ! grep -aFq 'QUANTOM_USM,' "$BUILD/libquantom_loits_sycl.so"; then
+  echo "USM instrumentation missing in $BUILD/libquantom_loits_sycl.so" >&2
+  exit 1
+fi
 
 rm -f "$BUILD"/quantom_loits_sycl_binding*.so "$BUILD"/bindings.o "$BUILD"/build.ninja "$BUILD"/lock
 (cd "$ROOT" && QUANTOM_SYCL_VARIANT="$VARIANT" python -m sycl.build)

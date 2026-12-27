@@ -481,7 +481,6 @@ if [[ "${QUANTOM_SYCL_USM_DIAGNOSTICS:-0}" == 1 ]]; then
     fi
     ACPP_VARIANT="$ACPP_VARIANT-usm-diag"
     DPCPP_VARIANT="$DPCPP_VARIANT-usm-diag"
-    export SYCL_EXTRA_FLAGS="${SYCL_EXTRA_FLAGS:-} -DQUANTOM_SYCL_USM_DIAGNOSTICS=1"
 fi
 
 if [[ "$REQUESTED" != "dpcpp" ]]; then build_acpp_backend; fi
