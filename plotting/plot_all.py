@@ -118,15 +118,29 @@ def load(path):
             else:
                 assert all(r["region_timing"] == "synchronized_wall" for r in rows), p
                 assert len({r["event_id"] for r in rows}) == len(rows), p
-                stages = np.zeros(len(STAGES))
+                stages = np.zeros((len(roots), len(STAGES)))
+                by_id = {r["event_id"]: r for r in rows}
+                root_ids = {r["event_id"]: i for i, r in enumerate(roots)}
                 for r in rows:
                     name = r["region"]
-                    if name.startswith(("loits::forward::", "loits::backward::")):
-                        assert name in REGIONS, (p, name)
-                        stages[REGIONS[name]] += float(r["cpu_ms"]) / len(roots)
+                    if not name.startswith(("loits::forward::", "loits::backward::")):
+                        continue
+                    assert name in REGIONS, (p, name)
+                    parent = r
+                    while parent["event_id"] not in root_ids and parent["parent_event_id"] in by_id:
+                        parent = by_id[parent["parent_event_id"]]
+                    idx = root_ids.get(parent["event_id"])
+                    if idx is None:
+                        matches = [i for i, root in enumerate(roots)
+                                   if float(root["start_us"]) <= float(r["start_us"])
+                                   and float(r["end_us"]) <= float(root["end_us"])]
+                        assert len(matches) == 1, (p, name)
+                        idx = matches[0]
+                    stages[idx, REGIONS[name]] += float(r["cpu_ms"])
+                iteration_loits = stages.sum(axis=1)
                 total = st.mean(float(r["cpu_ms"]) for r in roots)
-                assert stages.sum() <= total * 1.01, p
-                profiles[key] = (stages, total)
+                assert iteration_loits.mean() <= total * 1.01, p
+                profiles[key] = (stages.mean(axis=0), total, iteration_loits.std(ddof=1))
     assert len(training) == 242 and len(oom) == 3 and len(profiles) == 88, (len(training), len(oom), len(profiles))
     return training, profiles, diagnostic, workload, metadata, oom
 
@@ -194,7 +208,6 @@ def legend_handles(impls):
 
 DEVICE_LABELS = {"pinwheel": "CPU (64T)", "mercury": "H200", "odyssey": "MI300A", "aurora": "PVC"}
 GROUPS = {site: np.arange(4) + j*4.30 for j, site in enumerate(SITES)}
-RUNTIME_GROUPS = {site: np.arange(4) + j*3.50 for j, site in enumerate(SITES)}
 
 
 def grouped_axis(ax, groups, title_offset=1.012):
@@ -283,20 +296,24 @@ def workflow(profiles, folder, root):
     save(fig,folder,"workflow")
 
 
-def fixed(training, folder):
-    fig, ax = axis("", width=7.08, height=1.66, left=.48, top=.18, bottom=.31, right=.025)
-    for site, x in RUNTIME_GROUPS.items():
-        for impl in NATIVE:
-            ks = [key(site,impl,e) for e in EVENTS]
-            if all(k in training for k in ks):
-                line(ax,x,[training[k].mean()/1000 for k in ks],impl,markersize=3.4,linewidth=1.35)
-    grouped_axis(ax, RUNTIME_GROUPS)
-    ax.set_xlim(-.30, RUNTIME_GROUPS["aurora"][-1]+.25)
-    power_ticks(ax,.0015,115)
-    ax.set_ylabel("Iteration time (s)")
-    ax.legend(handles=legend_handles(NATIVE),loc="upper right",ncol=6,fontsize=7.3,
-              handlelength=1.45,handletextpad=.35,columnspacing=.75,frameon=True,
-              framealpha=1,edgecolor="#D9E0E7",borderpad=.4)
+def fixed(profiles, folder):
+    fig, ax = axis("", width=7.08, height=2.10, left=.43, top=.20, bottom=.32, right=.035)
+    for site, x in GROUPS.items():
+        impls = [i for i in NATIVE if all(key(site, i, e) in profiles for e in EVENTS)]
+        width = .84 / len(impls)
+        for j, impl in enumerate(impls):
+            values = [profiles[key(site, impl, e)][0].sum() for e in EVENTS]
+            errors = [profiles[key(site, impl, e)][2] for e in EVENTS]
+            ax.bar(x + (j - (len(impls)-1)/2) * width, values,
+                   width=width * .94, color=STYLES[impl][1], edgecolor="white", linewidth=.25,
+                   yerr=errors, error_kw={"ecolor": INK, "elinewidth": .7, "capsize": 1.45, "capthick": .7})
+    grouped_axis(ax, GROUPS, title_offset=1.022)
+    ax.set_xlim(-.47, GROUPS["aurora"][-1]+.47)
+    power_ticks(ax,.7,18000)
+    ax.set_ylabel("LOITS time (ms)")
+    ax.legend(handles=[Patch(facecolor=STYLES[i][1], label=STYLES[i][0]) for i in NATIVE],
+              loc="upper right",ncol=6,fontsize=7.3,handlelength=1.1,handletextpad=.35,
+              columnspacing=.7,frameon=True,framealpha=1,edgecolor="none",borderaxespad=.4)
     save(fig,folder,"runtime")
 
 
@@ -354,11 +371,11 @@ def fmt(n):
     return f"{n:.0f}"
 
 
-def table(path,headers,rows,caption,label,wide=False,align=None,size=r"\footnotesize"):
+def table(path,headers,rows,caption,label,wide=False,align=None,size=r"\footnotesize",padding=3):
     env="table*" if wide else "table"
     width=r"\textwidth" if wide else r"\columnwidth"
     align=align or "l"+"r"*(len(headers)-1)
-    lines=[rf"\begin{{{env}}}[t]",r"\centering",size,r"\setlength{\tabcolsep}{3pt}",
+    lines=[rf"\begin{{{env}}}[pos=!t]",r"\centering",size,rf"\setlength{{\tabcolsep}}{{{padding}pt}}",
            rf"\caption{{{caption}}}",rf"\label{{{label}}}",
            rf"\begin{{tabular*}}{{{width}}}{{@{{\extracolsep{{\fill}}}}{align}@{{}}}}",
            r"\toprule"," & ".join(headers)+r" \\",r"\midrule"]
@@ -368,11 +385,12 @@ def table(path,headers,rows,caption,label,wide=False,align=None,size=r"\footnote
 
 
 def main_tables(folder,training,profiles,diag,workload,metadata,oom,sloc):
-    table(folder/"tab1_hardware.tex",["System","Device","Allocation"],
-          [["Pinwheel","AMD EPYC 7513","64C/128T"],["Mercury","NVIDIA H200","1 GPU"],
-           ["Odyssey","AMD MI300A","1 APU"],["Aurora","Intel PVC 1550","1/2 GPU"]],
-          "Hardware used in the evaluation. The CPU node has two 32-core sockets.",
-          "tab:hardware",align="lll")
+    (folder/"tab3_roofline.tex").unlink(missing_ok=True)
+    table(folder/"tab1_hardware.tex",["System","Device","Allocation","FP64","BW"],
+          [["Pinwheel","AMD EPYC 7513","64C/128T","--","--"],["Mercury","NVIDIA H200","1 GPU","30.0","4.8"],
+           ["Odyssey","AMD MI300A","1 APU","61.3","5.3"],["Aurora","Intel PVC 1550","1 tile","26.0","1.64"]],
+          "Hardware used in the evaluation, including theoretical GPU vector FP64 rate (TFLOP/s) and memory bandwidth (TB/s) for the allocated resource.",
+          "tab:hardware",align="lllrr",padding=2)
     rows=[]
     for e in EVENTS:
         r=workload["mercury",e]
@@ -383,25 +401,9 @@ def main_tables(folder,training,profiles,diag,workload,metadata,oom,sloc):
     table(folder/"tab2_workload.tex",["Events","Generated",r"Active (\%)","CV","Pad.","Shapes"],rows,
           r"LOITS workload characterization on H200 (9,801 cells; medians over 20 iterations). Pad. denotes padded slots divided by allocated events; Shapes counts distinct generated event counts.",
           "tab:workload")
-    # Nominal model inputs from the repository's roofline.py.
-    devices=[("H200",30.0,4.8),("MI300A",61.3,5.3),("PVC",26.0,1.6384)]
-    rows=[[d,f"{p:.1f}",f"{b:.3g}",f"{p/b:.2f}"] for d,p,b in devices]
-    table(folder/"tab3_roofline.tex",["Device","FP64 TF/s","TB/s","Ridge"],rows,
-          r"Theoretical peak vector FP64 rates and memory bandwidths. Ridge is in FLOP/byte. PVC full-package specifications are scaled to the evaluated half-package allocation. Arithmetic intensity is modeled per event per observable, not measured.",
-          "tab:roofline")
-    p=folder/"tab3_roofline.tex"
-    p.write_text(p.read_text().replace(r"\end{table}",r"""\par\vspace{4pt}
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrr@{}}
-\toprule
-Operation & Cached & No reuse \\
-\midrule
-Interpolation & 0.39 & 0.05 \\
-Interpolation VJP & 0.58 & 0.26 \\
-\bottomrule
-\end{tabular*}
-\end{table}"""))
     # Each runtime cell has three independent summary statistics from the timed run.
     rows=[]
+    compact=[]
     for site in SITES:
         if rows:rows.append([])
         for j,e in enumerate(EVENTS):
@@ -420,9 +422,27 @@ Interpolation VJP & 0.58 & 0.26 \\
                 cells.append("/".join(parts))
             d={"pinwheel":"CPU (64T)","mercury":"H200","odyssey":"MI300A","aurora":"PVC"}[site]
             rows.append([d if j==0 else "",rf"$10^{int(np.log10(e))}$",*cells])
-    table(folder/"tab4_frameworks.tex",["Device","Events","PyTorch eager","PyTorch compiled","JAX eager","JAX compiled"],rows,
+            if e in (EVENTS[0], EVENTS[-1]):
+                selected={i:valid[i] for i in ("torch","jax") if i in valid}
+                best_min=min(selected,key=lambda i:selected[i].min())
+                best_med=min(selected,key=lambda i:np.median(selected[i]))
+                compact_cells=[]
+                for i in ("torch","jax"):
+                    if i not in selected:
+                        compact_cells.append("OOM")
+                        continue
+                    a=selected[i]
+                    parts=[fmt(a.min()),fmt(np.median(a))]
+                    if i==best_min:parts[0]=r"\textbf{"+parts[0]+"}"
+                    if i==best_med:parts[1]=r"\textbf{"+parts[1]+"}"
+                    compact_cells.append("/".join(parts))
+                compact.append([d if j==0 else "",rf"$10^{int(np.log10(e))}$",*compact_cells])
+    table(folder/"tabA6_frameworks_full.tex",["Device","Events","PyTorch eager","PyTorch compiled","JAX eager","JAX compiled"],rows,
           "Minimum/median/mean GAN iteration time (ms), over 20 measurements following five warmups. The best minimum and median in each row are bold. OOM denotes an out-of-memory failure. The minimum is an observed best case, not an independently measured compilation-free execution.",
-          "tab:frameworks",wide=True,align="llrrrr")
+          "tab:frameworks_full",wide=True,align="llrrrr")
+    table(folder/"tab4_frameworks.tex",["Device","Events","PyTorch","JAX"],compact,
+          "Minimum/median GAN iteration time (ms) for compiled PyTorch and JAX at the smallest and largest workloads. OOM denotes an out-of-memory failure.",
+          "tab:frameworks",align="llrr",padding=2)
     rows=[]
     for e in EVENTS:
         cells=[]
@@ -431,19 +451,20 @@ Interpolation VJP & 0.58 & 0.26 \\
             assert v
             cells.append(str(v[0]) if min(v)==max(v) else f"{min(v)}--{max(v)}")
         rows.append([rf"$10^{int(np.log10(e))}$",*cells])
-    table(folder/"tab5_compilation.tex",["Events","PyTorch recomp.","JAX region repeats","JAX all","JAX eager all"],rows,
-          "Post-warmup compilation activity in separate diagnostic runs. Repeated named-region JAX compilation events and all JAX compilation events are distinct metrics. Counts are identical across successful configurations unless a range is shown; OOM runs are excluded.",
-          "tab:compilation",wide=True)
+    table(folder/"tab5_compilation.tex",["Events","Repeats","Region repeats","All","All"],rows,
+          "Compilation events after warmup. Counts are identical across successful configurations.",
+          "tab:compilation",padding=2)
+    p=folder/"tab5_compilation.tex"
+    p.write_text(p.read_text().replace("Events & Repeats",r"& PyTorch & \multicolumn{2}{c}{JAX} & JAX eager \\"+"\n"+r"\cmidrule(lr){2-2}\cmidrule(lr){3-4}\cmidrule(l){5-5}"+"\nEvents & Repeats"))
     table(folder/"tab6_gemm.tex",["Operation","H200","MI300A"],
           [[r"$64\times64$ weight gradient","3.073","614.916"],[r"$64\times2$ weight gradient","1.494","614.481"],
            [r"$1\times64$ weight gradient","1.194","4.020"],["Forward GEMM","3.014","4.479"]],
           "Standalone weight-gradient and forward GEMM timings (ms).","tab:gemm")
-    rows=[["Serial C++" if r["implementation"]=="C++" else r["implementation"],*[f"{int(r[x]):,}" for x in ("core_sloc","interface_sloc","support_sloc","total_sloc","core_tokens","interface_tokens","support_tokens","total_tokens")]] for r in sloc]
-    table(folder/"tab7_productivity.tex",["Implementation","Core","Interface","Support","Total","Core","Interface","Support","Total"],rows,
-          "Formatted SLOC and lexical tokens partitioned into core computation, interface and support code.",
-          "tab:sloc",wide=True)
-    p=folder/"tab7_productivity.tex"
-    p.write_text(p.read_text().replace("Implementation & Core",r"& \multicolumn{4}{c}{SLOC} & \multicolumn{4}{c}{Lexical tokens} \\"+"\n"+r"\cmidrule(lr){2-5}\cmidrule(lr){6-9}"+"\nImplementation & Core"))
+    rows=[["Serial C++" if r["implementation"]=="C++" else r["implementation"],
+           *[f"{r[f'{x}_sloc']}/{r[f'{x}_tokens']}" for x in ("core","interface","support","total")]] for r in sloc]
+    table(folder/"tab7_productivity.tex",["Implementation","Core","Interface","Support","Total"],rows,
+          "Formatted SLOC/lexical tokens for each implementation.",
+          "tab:sloc",padding=2)
 
 
 def appendix_tables(folder,training,profiles,metadata):
@@ -460,18 +481,16 @@ def appendix_tables(folder,training,profiles,metadata):
     for s in SITES:
         e=10000
         torch=metadata[key(s,"torch",e)]
-        triton=metadata[key(s,"triton",e)]
         jax=metadata[key(s,"jax",e)]
         acpp=metadata.get(key(s,"acpp",e),{}).get("sycl",{})
         dpcpp=metadata[key(s,"dpcpp",e)]["sycl"]
         av=acpp["toolchain_commit"][:12]+" / "+acpp["compiler_version"].split()[2] if acpp else "--"
         dv=dpcpp["toolchain_commit"][:12] if dpcpp["toolchain_commit"]!="site" else "oneAPI 2026.1.0"
-        tv=triton.get("packages",{}).get("triton","NR")
         rows.append([{"pinwheel":"CPU","mercury":"H200","odyssey":"MI300A","aurora":"PVC"}[s],
-                     torch["packages"]["torch"],tv,jax["packages"]["jax"],av,dv])
-    table(folder/"tabA2_software.tex",["Device","PyTorch","Triton","JAX","AdaptiveCpp / LLVM","DPC++"],rows,
-          "Recorded versions and pinned SYCL compiler revisions from the benchmark metadata. NR indicates that the version was not captured. The source-built DPC++ revision identifies the LLVM 24 development toolchain; Aurora uses the facility oneAPI compiler.",
-          "tab:software",wide=True,align="llllll",size=r"\scriptsize")
+                     torch["packages"]["torch"],jax["packages"]["jax"],av,dv])
+    table(folder/"tabA2_software.tex",["Device","PyTorch","JAX","AdaptiveCpp / LLVM","DPC++"],rows,
+          "Software versions and compiler revisions. Triton 3.7.1 was used on H200 and Triton-ROCm 3.7.1 on MI300A; Triton CPU was version 3.9.0+cpu.",
+          "tab:software",wide=True,align="lllll",size=r"\scriptsize")
     env_rows=[
         ("CPU (all)",["OMP_NUM_THREADS","MKL_NUM_THREADS","QUANTOM_CPU_THREADS"],["$p$","$p$","$p$"]),
         ("CPU (all)",["OMP_PLACES","OMP_PROC_BIND","OMP_DYNAMIC"],["threads","spread","FALSE"]),
@@ -479,7 +498,7 @@ def appendix_tables(folder,training,profiles,metadata):
         ("DPC++",["ONEAPI_DEVICE_SELECTOR"],[r"native\_cpu:cpu / cuda:gpu / hip:gpu / level\_zero:gpu"]),
         ("DPC++ CPU",["SYCL_NATIVE_CPU_HOST_THREADS"],["$p$"]),
         ("JAX GPU",["XLA_CLIENT_MEM_FRACTION","XLA_PYTHON_CLIENT_PREALLOCATE","XLA_PYTHON_CLIENT_ALLOCATOR"],["0.99","true","default"]),
-        ("Aurora",["ZE_FLAT_DEVICE_HIERARCHY","ZE_AFFINITY_MASK","ZE_ENABLE_API_TRACING","ZE_ENABLE_PCI_ID_DEVICE_ORDER","OMP_TARGET_OFFLOAD","OMP_NUM_THREADS"],["FLAT","0","1","1","MANDATORY","208"])
+        ("Aurora",["ZE_FLAT_DEVICE_HIERARCHY","ZE_AFFINITY_MASK","ZE_ENABLE_PCI_ID_DEVICE_ORDER","OMP_TARGET_OFFLOAD"],["FLAT","0","1","MANDATORY"])
     ]
     rows=[]
     for scope,keys,vals in env_rows:
@@ -498,7 +517,7 @@ def appendix_tables(folder,training,profiles,metadata):
             for j,i in enumerate(impls):
                 cells=[]
                 for e in EVENTS:
-                    stage,total=profiles[key(site,i,e,t)]
+                    stage,total,_=profiles[key(site,i,e,t)]
                     f,b=stage[:FWD].sum(),stage[FWD:].sum()
                     cells.append(f"{fmt(f)}/{fmt(b)} ({100*(f+b)/total:.1f})")
                 rows.append([name if j==0 else "",STYLES[i][0],*cells])
@@ -531,7 +550,7 @@ def main():
     tabs=args.output/"tables"
     tabs.mkdir(parents=True,exist_ok=True)
     workflow(profiles,figs/FOLDER[2],args.input)
-    fixed(training,figs/FOLDER[3])
+    fixed(profiles,figs/FOLDER[3])
     cpu_scaling(training,figs/FOLDER[4])
     original_breakdown(args.input,figs/FOLDER[5]/"loits_breakdown.png")
     smt(training,figs/"appendix")
