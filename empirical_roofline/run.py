@@ -126,7 +126,7 @@ def main():
         excluded = env.get("LOITS_ADVISOR_EXCLUDE", "libtorch_cpu.so,libtorch_python.so,libmkl_core.so")
         scope = ["--module-filter-mode=exclude", f"--module-filter={excluded}"] if excluded else []
         project = out/"advisor"
-        for phase, options in [("survey", []), ("tripcounts", ["--flop", "--no-trip-counts"])]:
+        for phase, options in [("survey", ["--interval=1"]),("tripcounts", ["--flop", "--no-trip-counts"])]:
             execute([
                 "advisor", f"--collect={phase}", "--profile-gpu", "--start-paused",
                 "--profile-python=off", *scope,
