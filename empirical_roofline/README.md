@@ -127,8 +127,9 @@ References for counter definitions / tool control:
 Use the same device allocation, affinity, power state, and clock policy as
 the LOITS runs. The included microbenchmarks measure sustained FP64 vector
 FMA throughput and large-buffer streaming copy bandwidth (useful read/write
-bytes). CPU uses GCC/OpenMP/AVX2 FMA and non-temporal stores; GPUs use the
-installed Triton backend with a sweep of block/grid sizes. These are measured
+bytes). CPU uses GCC/OpenMP/AVX2 FMA and non-temporal stores; NVIDIA and AMD
+use Triton, and PVC uses native DPC++/SYCL, with the same block/grid sweeps.
+These are measured
 achieved calibration rates, not theoretical peaks; check them against device
 specifications.
 
