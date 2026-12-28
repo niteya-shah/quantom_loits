@@ -1,0 +1,226 @@
+diff --git a/simdprof.cpp b/simdprof.cpp
+index 059e1d2..9f1f208 100644
+--- a/simdprof.cpp
++++ b/simdprof.cpp
+@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
+  */
+
+ #include <algorithm>
++#include <atomic>
+ #include <vector>
+ #include <map>
+ #include <string>
+@@ -22,6 +23,14 @@ SPDX-License-Identifier: MIT
+ using namespace gtpin;
+ using namespace std;
+
++static std::atomic<bool> collectFlops{false};
++static std::atomic<uint64_t> profileErrors{0};
++
++EXPORT_C_FUNC void LOITS_GTPin_SetEnabled(int enabled)
++{
++    collectFlops.store(enabled != 0);
++}
++
+ /* ============================================================================================= */
+ // Configuration
+ /* ============================================================================================= */
+@@ -33,8 +42,8 @@ Knob<int>  knobNumThreadBuckets("num_thread_buckets", 32, "Number of thread buck
+
+ bool SimdProfArgs::operator < (const SimdProfArgs& other) const
+ {
+-    return std::make_tuple(maskCtrl, execMask, predicate, isSendIns) <
+-           std::make_tuple(other.maskCtrl, other.execMask, other.predicate, other.isSendIns);
++    return std::make_tuple(maskCtrl, execMask, predicate, isSendIns, isFP64) <
++           std::make_tuple(other.maskCtrl, other.execMask, other.predicate, other.isSendIns, other.isFP64);
+ }
+
+ /* ============================================================================================= */
+@@ -43,13 +52,33 @@ bool SimdProfArgs::operator < (const SimdProfArgs& other) const
+
+ void SimdProfSection::AddInstruction(const IGtIns& ins)
+ {
++    if (!ins.HasDstOperand()) return;
++    const auto type = static_cast<GED_DATA_TYPE>(ins.DstOperand().DataType());
++    if (type != GED_DATA_TYPE_f && type != GED_DATA_TYPE_df) return;
++
++    uint32_t weight;
++    switch (static_cast<GED_OPCODE>(ins.Opcode()))
++    {
++        case GED_OPCODE_add:
++        case GED_OPCODE_mul:
++            weight = 1;
++            break;
++        case GED_OPCODE_mad:
++        case GED_OPCODE_mac:
++        case GED_OPCODE_madm:
++            weight = 2;
++            break;
++        default:
++            return;
++    }
++
+     uint32_t    execMask    = ins.ExecMask().Bits();
+     GtPredicate predicate   = ins.Predicate();
+     bool        maskCtrl    = !ins.IsWriteMaskEnabled();
+     bool        isSendIns   = ins.IsSendMessage();
+
+-    auto it = groups.emplace(SimdProfArgs(maskCtrl, execMask, predicate, isSendIns), 0).first;
+-    ++(it->second);
++    auto it = groups.emplace(SimdProfArgs(maskCtrl, execMask, predicate, type == GED_DATA_TYPE_df, isSendIns), 0).first;
++    it->second += weight;
+ }
+
+ /* ============================================================================================= */
+@@ -113,6 +142,8 @@ void SimdProfKernelProfile::Instrument(IGtKernelInstrument& instrumentor)
+         }
+     }
+
++    if (numGroups == 0) return;
++
+     // Allocate the profile buffer. It will hold single SimdProfRecord per each group in each thread bucket
+     uint32_t numThreadBuckets = (knobNumThreadBuckets == 0) ? kernel.GenModel().MaxThreadBuckets() : knobNumThreadBuckets;
+     _profileArray = GtProfileArray(sizeof(SimdProfRecord), numGroups, numThreadBuckets);
+@@ -180,7 +211,7 @@ void SimdProfKernelProfile::InstrumentSection(IGtKernelInstrument& instrumentor,
+         // Insert a new instrumentation routine and append the new group to _profileData
+         proc.front()->AppendAnnotation(__func__);
+         SimdProf::Instance()->InstrumentInstruction(instrumentor, ins, GtIpoint::Before(), proc);
+-        _profileData.emplace_back(bbl.Id(), group.second);
++        _profileData.emplace_back(bbl.Id(), group.second, args.isFP64);
+     }
+ }
+
+@@ -203,6 +234,7 @@ void SimdProfKernelProfile::ReadProfileData(const IGtProfileBuffer* buffer)
+             SimdProfRecord record;
+             if (!_profileArray.Read(*buffer, &record, recordNum, 1, threadBucket))
+             {
++                ++profileErrors;
+                 GTPIN_ERROR_MSG(string("SIMDPROF : ") + _name + " : Failed to read from memory buffer");
+             }
+             else
+@@ -212,6 +244,7 @@ void SimdProfKernelProfile::ReadProfileData(const IGtProfileBuffer* buffer)
+                 group.opCount += opCount;
+                 UpdateBblOpCounter(group.bblId, opCount);
+                 _totalOpCount += opCount;
++                if (group.isFP64) _fp64Count += opCount;
+             }
+         }
+         recordNum++;
+@@ -237,6 +270,7 @@ std::string SimdProfKernelProfile::ToString() const
+             ostr << setw(10) << bc.first << setw(15) << _bblInsInfo.at(bc.first).first << setw(15) << _bblInsInfo.at(bc.first).second << setw(20) << bc.second << endl;
+         }
+         ostr << setw(10) << "Total" << setw(15) << _totalOpCount << endl;
++        ostr << "FP32: " << _totalOpCount - _fp64Count << " FP64: " << _fp64Count << endl;
+     }
+     else
+     {
+@@ -268,12 +302,21 @@ void SimdProf::OnKernelRun(IGtKernelDispatch& dispatcher)
+
+     const IGtKernel& kernel = dispatcher.Kernel();
+     GtKernelExecDesc execDesc; dispatcher.GetExecDescriptor(execDesc);
+-    if (kernel.IsInstrumented() && IsKernelExecProfileEnabled(execDesc, kernel.GpuPlatform()))
++    if (collectFlops.load())
+     {
+         auto it = _kernels.find(kernel.Id());
+-
+-        if (it != _kernels.end())
++        if (it == _kernels.end())
+         {
++            ++profileErrors;
++        }
++        else if (it->second.HasFlops())
++        {
++            if (!kernel.IsInstrumented() || !IsKernelExecProfileEnabled(execDesc, kernel.GpuPlatform()))
++            {
++                ++profileErrors;
++                dispatcher.SetProfilingMode(false);
++                return;
++            }
+             IGtProfileBuffer* buffer = dispatcher.CreateProfileBuffer(); GTPIN_ASSERT(buffer);
+             SimdProfKernelProfile& kernelProfile = it->second;
+             const GtProfileArray& profileArray = kernelProfile.GetProfileArray();
+@@ -283,6 +326,7 @@ void SimdProf::OnKernelRun(IGtKernelDispatch& dispatcher)
+             }
+             else
+             {
++                ++profileErrors;
+                 GTPIN_ERROR_MSG(string("SIMDPROF : ") + string(kernel.Name()) + " : Failed to write into memory buffer");
+             }
+         }
+@@ -331,15 +375,18 @@ string SimdProf::ToString() const
+     ostr << "Channels (SIMD operations) executed by kernels/BBLs" << endl;
+     ostr << "===================================================" << endl;
+
+-    uint64_t totalOpCount = 0;
++    uint64_t totalOpCount = 0, fp64Count = 0;
+     for (const auto& k : _kernels)
+     {
+         ostr << string(100, '-') << endl;
+         ostr << k.second.ToString() << endl;
+         totalOpCount += k.second.GetTotalOpCounter();
++        fp64Count += k.second.GetFP64Counter();
+     }
+     ostr << "Total number of kernels:                    " << _kernels.size() << std::endl;
+-    ostr << "Total number of channels (SIMD operations): " << totalOpCount << std::endl;
++    ostr << "LOITS_FP32_FLOPS: " << totalOpCount - fp64Count << endl;
++    ostr << "LOITS_FP64_FLOPS: " << fp64Count << endl;
++    ostr << "LOITS_GTPIN_ERRORS: " << profileErrors.load() << endl;
+
+     return ostr.str();
+ }
+diff --git a/simdprof.h b/simdprof.h
+index 91847c8..dfbe98a 100644
+--- a/simdprof.h
++++ b/simdprof.h
+@@ -39,8 +39,8 @@ struct SimdProfRecord
+  */
+ struct SimdProfArgs
+ {
+-    SimdProfArgs(bool ctrl, uint32_t mask, GtPredicate pred, bool isSend = false) :
+-                 maskCtrl(ctrl), execMask(mask), predicate(pred), isSendIns(isSend){}
++    SimdProfArgs(bool ctrl, uint32_t mask, GtPredicate pred, bool fp64, bool isSend = false) :
++                 maskCtrl(ctrl), execMask(mask), predicate(pred), isSendIns(isSend), isFP64(fp64){}
+
+     inline bool operator <  (const SimdProfArgs& other) const;
+
+@@ -48,6 +48,7 @@ struct SimdProfArgs
+     uint32_t        execMask;       ///< Execution mask of instrumented instructions
+     GtPredicate     predicate;      ///< Predicate of instrumented instructions
+     bool            isSendIns;      ///< true if instrumented instructions are SEND instructions
++    bool            isFP64;
+ };
+
+ /* ============================================================================================= */
+@@ -62,11 +63,12 @@ struct SimdProfArgs
+  */
+ struct SimdProfGroup
+ {
+-    SimdProfGroup(uint32_t bbl, uint32_t numIns) : bblId(bbl), insCount(numIns), opCount(0) {}
++    SimdProfGroup(uint32_t bbl, uint32_t flopWeight, bool fp64) : bblId(bbl), insCount(flopWeight), opCount(0), isFP64(fp64) {}
+
+     BblId    bblId;     ///< Identifier of a BBL that contains this group of instructions
+-    uint32_t insCount;  ///< Number of instructions in the group
+-    uint64_t opCount;   ///< Number of SIMD operations (effective channels) executed by each instruction in the group
++    uint32_t insCount;  ///< Weighted floating-point instructions in the group
++    uint64_t opCount;   ///< Weighted active-lane operation count
++    bool isFP64;
+ };
+
+ /* ============================================================================================= */
+@@ -117,6 +119,8 @@ public:
+
+      /// @return Total number of SIMD operations executed by the kernel
+      uint64_t GetTotalOpCounter() const { return _totalOpCount; }
++     uint64_t GetFP64Counter() const { return _fp64Count; }
++     bool HasFlops() const { return !_profileData.empty(); }
+
+     std::string           ToString()        const;                          ///< @return Text representation of the profile data
+     const GtProfileArray& GetProfileArray() const { return _profileArray; } ///< @return Profile buffer accessor
+@@ -159,6 +163,7 @@ private:
+     std::map<BblId, std::pair<InsId, InsId> >         _bblInsInfo;   ///< Head and tail instructions per BBL
+     std::map<BblId, uint64_t>                         _bblOpCounts;  ///< Number of executed SIMD operations per BBL
+     uint64_t                                          _totalOpCount; ///< Number of SIMD operations executed by the kernel
++    uint64_t _fp64Count = 0;
+ };
+
+ /* ============================================================================================= */
