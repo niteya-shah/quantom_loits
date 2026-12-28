@@ -30,8 +30,13 @@ class Region:
         elif platform == "intel-memory":
             os.environ["PTI_ENABLE_COLLECTION"] = "0"
         elif platform == "intel-flops":
-            self.core = ctypes.CDLL(os.environ["LOITS_GTPIN_LIB"], mode=ctypes.RTLD_GLOBAL)
-            self.lib = ctypes.CDLL(os.environ["LOITS_GTPIN_TOOL"], mode=ctypes.RTLD_GLOBAL)
+            core = os.environ.get("LOITS_GTPIN_LIB", "")
+            tool = os.environ.get("LOITS_GTPIN_TOOL", "")
+            for library in (core, tool):
+                if not library or not Path(library).is_file():
+                    raise FileNotFoundError(f"Missing GTPin library: {library!r}; use the roofline runner")
+            self.core = ctypes.CDLL(core, mode=ctypes.RTLD_GLOBAL)
+            self.lib = ctypes.CDLL(tool, mode=ctypes.RTLD_GLOBAL)
             self.lib.GTPin_Entry.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_char_p)]
             self.lib.GTPin_Entry.restype = None
             self.lib.GTPin_Entry(0, (ctypes.c_char_p * 1)(None))

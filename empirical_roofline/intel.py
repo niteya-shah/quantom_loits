@@ -86,22 +86,12 @@ def profile(out, env, target, execute):
                               ":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""))
     smoke = out / "gtpin-smoke"
     smoke.mkdir()
-    execute([sys.executable, "-c", """
-from empirical_roofline.workload import Region
-region = Region("intel-flops")
-import torch
-x = torch.ones(10**6, device="xpu", dtype=torch.float64)
-x.add_(1)
-torch.xpu.synchronize()
-region.switch(True)
-x.add_(1)
-torch.xpu.synchronize()
-region.switch(False)
-"""], out, arithmetic_env, "gtpin_smoke", cwd=smoke)
+    execute([sys.executable, "-m", "empirical_roofline.gtpin_probe"],
+            out, arithmetic_env, "gtpin_smoke", cwd=smoke)
     fp32, fp64 = flops(smoke)
     print(f"GTPin smoke: FP32={fp32}, FP64={fp64}", flush=True)
-    if fp64 != 10**6:
-        raise RuntimeError("FP64 add validation failed; inspect gtpin-smoke report")
+    if (fp32, fp64) != (0, 2**20):
+        raise RuntimeError("Triton FP64 add validation failed; inspect gtpin-smoke report")
 
     memory = out / "unitrace"
     memory.mkdir()

@@ -69,7 +69,8 @@ SITE=aurora bash run_roofline_experiments.sh
 ```
 
 The PVC runner uses unitrace and GTPin 4.7. It builds a modified copy of
-the installed SIMDProf example, verifies a one-million-element FP64 add,
+the installed SIMDProf example with maximum thread buckets, verifies a
+`2**20`-element Triton FP64 add,
 and loads the tool directly before importing PyTorch. The original GTPin
 installation is unchanged. Use `RESUME=1` to reuse the unprofiled timing
 after a failed collection. An explicitly supplied `ADVISOR_ROOT` selects
