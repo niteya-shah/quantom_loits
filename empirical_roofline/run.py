@@ -126,11 +126,15 @@ def main():
         excluded = env.get("LOITS_ADVISOR_EXCLUDE", "libtorch_cpu.so,libtorch_python.so,libmkl_core.so")
         scope = ["--module-filter-mode=exclude", f"--module-filter={excluded}"] if excluded else []
         project = out/"advisor"
-        for phase, options in [("survey",[]),("tripcounts",["--flop","--no-trip-counts"])]:
-            execute(["advisor",f"--collect={phase}","--profile-gpu","--start-paused",
-                     "--profile-python=off",*scope,
-                     f"--project-dir={project}",*options,"--",*target("intel",measured)],
-                    out, env, phase)
+        for phase, options in [("survey", []), ("tripcounts", ["--flop", "--no-trip-counts"])]:
+            execute([
+                "advisor", f"--collect={phase}", "--profile-gpu", "--start-paused",
+                "--profile-python=off", *scope,
+                f"--executable-of-interest={Path(sys.executable).resolve()}",
+                f"--project-dir={project}", *options,
+                "--", "/bin/bash", "-c", '"$@"; exit $?', "loits",
+                *target("intel", measured)
+            ], out, env, phase)
         raw = out/"advisor_gpu.txt"
         execute(["advisor-python",str(examples/"survey_gpu.py"),str(project)],
                 out, env, "advisor_export", stdout=raw)
