@@ -29,7 +29,27 @@ case "$SITE" in
             export PATH="$HOME/local/perf/usr/bin:$PATH"
             export LD_LIBRARY_PATH="$HOME/local/perf/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
         fi
-        runner=(taskset -c 0-63 python)
+        CPUSET="$(python - <<'PYCPU'
+import os
+import subprocess
+
+allowed = os.sched_getaffinity(0)
+cores = {}
+for line in subprocess.check_output(
+    ["lscpu", "-p=CPU,CORE,SOCKET,ONLINE"], text=True
+).splitlines():
+    if not line or line.startswith("#"):
+        continue
+    cpu, core, socket, online = line.split(",")
+    if online == "Y" and int(cpu) in allowed:
+        cores.setdefault((socket, core), []).append(int(cpu))
+
+if len(cores) != 64:
+    raise SystemExit(f"Pinwheel: expected 64 available physical cores, found {len(cores)}")
+print(",".join(map(str, sorted(min(cpus) for cpus in cores.values()))))
+PYCPU
+)"
+        runner=(taskset -c "$CPUSET" python)
         workload_flags+=(--threads 64)
         ceiling_flags+=(--threads 64)
         export OMP_NUM_THREADS=64 MKL_NUM_THREADS=64
@@ -74,13 +94,18 @@ fi
 "${runner[@]}" - "$SITE" "$DEVICE" <<'PY'
 import os
 import sys
-import torch
 
 site, device = sys.argv[1:]
 if device == "cpu":
-    if len(os.sched_getaffinity(0)) != 64:
-        raise SystemExit("Pinwheel: allocate all 64 physical cores (CPUs 0-63)")
-elif device == "cuda":
+    cpus = os.sched_getaffinity(0)
+    if len(cpus) != 64:
+        raise SystemExit(f"Pinwheel: expected 64 pinned CPUs, found {len(cpus)}")
+    print("CPU affinity:", ",".join(map(str, sorted(cpus))))
+    raise SystemExit(0)
+
+import torch
+
+if device == "cuda":
     name = torch.cuda.get_device_name(0)
     if site in ("mercury", "phoenix") and ("H200" not in name or torch.version.hip):
         raise SystemExit(f"{site}: expected H200, found {name}")
