@@ -118,7 +118,9 @@ else:
     print("Device:", torch.xpu.get_device_name(0))
 PY
 
-if [[ -e "$OUT/torch" || -e "$OUT/ceiling.csv" ]]; then
+if [[ "${RESUME:-0}" == 1 ]]; then
+    profiler_flags+=(--resume)
+elif [[ -e "$OUT/torch" || -e "$OUT/ceiling.csv" ]]; then
     echo "Output already exists in $OUT; set OUTPUT_ROOT to a fresh directory." >&2
     exit 2
 fi

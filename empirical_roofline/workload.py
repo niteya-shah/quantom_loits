@@ -28,8 +28,9 @@ class Region:
     def switch(self, enabled):
         if self.platform == "cpu":
             self.control.write(("enable" if enabled else "disable") + "\n")
-            if self.ack.readline().strip() != "ack":
-                raise RuntimeError("perf control acknowledgement failed")
+            response = self.ack.readline()
+            if response.strip("\x00\r\n\t ") != "ack":
+                raise RuntimeError(f"perf control acknowledgement failed: {response!r}")
         elif self.platform == "nvidia":
             fn = self.lib.cudaProfilerStart if enabled else self.lib.cudaProfilerStop
             if fn() != 0:

@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from . import counters
@@ -27,11 +28,12 @@ def main():
     p.add_argument("--platform", choices=["cpu","nvidia","amd","intel"], required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--advisor-root", type=Path)
+    p.add_argument("--resume", action="store_true")
     p.add_argument("workload", nargs=argparse.REMAINDER)
     a = p.parse_args()
     work = a.workload[1:] if a.workload[:1] == ["--"] else a.workload
     out = a.out.resolve()
-    out.mkdir(parents=True, exist_ok=False)
+    out.mkdir(parents=True, exist_ok=a.resume)
     env = dict(os.environ, LC_ALL="C")
     platform = a.platform
     tool = {"cpu":"perf", "nvidia":"ncu", "amd":"rocprofv3", "intel":"advisor"}[platform]
@@ -42,6 +44,22 @@ def main():
 
     def target(mode, meta):
         return [*cmd, "--platform", mode, "--output", str(meta)]
+
+    timed = out/"timing.json"
+    measured = out/"profile.json"
+    reuse_timing = a.resume and timed.is_file()
+    if a.resume and (out/"point.csv").exists():
+        p.error("completed point already exists; use a fresh --out")
+    if reuse_timing:
+        previous = json.loads((out/"timing.command.json").read_text())
+        if previous != list(map(str, target("timing", timed))):
+            p.error("existing timing command differs; use a fresh --out")
+        archive = out/f"failed-{time.time_ns()}"
+        archive.mkdir()
+        for path in list(out.iterdir()):
+            if not path.name.startswith(("timing.", "failed-")):
+                shutil.move(str(path), archive/path.name)
+        print(f"Reusing timing: {timed}", flush=True)
 
     provenance = {"platform": platform, "argv": sys.argv, "python": sys.version,
                   "affinity": sorted(os.sched_getaffinity(0)), "hostname": os.uname().nodename,
@@ -58,9 +76,8 @@ def main():
         result = subprocess.run(info, text=True, capture_output=True)
         (out/"device.txt").write_text(result.stdout + result.stderr)
     (out/"provenance.json").write_text(json.dumps(provenance, indent=2))
-    timed = out/"timing.json"
-    measured = out/"profile.json"
-    execute(target("timing", timed), out, env, "timing")
+    if not reuse_timing:
+        execute(target("timing", timed), out, env, "timing")
     timing = json.loads(timed.read_text())
 
     if platform == "cpu":
