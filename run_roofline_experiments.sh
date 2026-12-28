@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+set -e
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$ROOT"
+
+SITE="${SITE:?Set SITE to pinwheel, mercury, phoenix, odyssey, or aurora}"
+GRID="${GRID:-100}"
+WARMUP="${WARMUP:-5}"
+ITERS="${ITERS:-3}"
+SEED="${SEED:-0}"
+OUTPUT_ROOT="${OUTPUT_ROOT:-results/empirical_roofline}"
+OUT="$OUTPUT_ROOT/$SITE"
+TORCH_ENV="$ROOT/.envs/$SITE/torch"
+export QUANTOM_SITE="$SITE"
+export TRITON_HOME="$ROOT/.cache/$SITE/triton"
+export TRITON_CACHE_DIR="$TRITON_HOME/cache"
+
+runner=(python)
+workload_flags=()
+ceiling_flags=()
+profiler_flags=()
+
+case "$SITE" in
+    pinwheel)
+        PLATFORM=cpu
+        DEVICE=cpu
+        if [[ -x "$HOME/local/perf/usr/bin/perf" ]]; then
+            export PATH="$HOME/local/perf/usr/bin:$PATH"
+            export LD_LIBRARY_PATH="$HOME/local/perf/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        fi
+        runner=(taskset -c 0-63 python)
+        workload_flags+=(--threads 64)
+        ceiling_flags+=(--threads 64)
+        export OMP_NUM_THREADS=64 MKL_NUM_THREADS=64
+        export OPENBLAS_NUM_THREADS=64 NUMEXPR_NUM_THREADS=64
+        export OMP_DYNAMIC=FALSE OMP_PLACES=threads OMP_PROC_BIND=spread
+        ;;
+    mercury|phoenix)
+        PLATFORM=nvidia
+        DEVICE=cuda
+        export CUDA_HOME="${CONDA_PREFIX:?Activate $TORCH_ENV}" CUDA_PATH="$CONDA_PREFIX"
+        ;;
+    odyssey)
+        PLATFORM=amd
+        DEVICE=cuda
+        export ROCM_HOME="${CONDA_PREFIX:?Activate $TORCH_ENV}" ROCM_PATH="$CONDA_PREFIX"
+        ;;
+    aurora)
+        PLATFORM=intel
+        DEVICE=xpu
+        export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+        export ZE_AFFINITY_MASK="${ZE_AFFINITY_MASK:-0}"
+        if [[ -n "${ADVISOR_ROOT:-}" ]]; then
+            profiler_flags+=(--advisor-root "$ADVISOR_ROOT")
+        fi
+        ;;
+    *)
+        echo "Unsupported SITE=$SITE" >&2
+        exit 2
+        ;;
+esac
+
+if [[ "$SITE" == aurora ]]; then
+    case ":${LOADEDMODULES:-}:" in
+        *:frameworks:*|*:frameworks/*:*) ;;
+        *) echo "Load Aurora's frameworks module: module load frameworks" >&2; exit 2 ;;
+    esac
+elif [[ "$SITE" != pinwheel && ( -z "${CONDA_PREFIX:-}" || ! "$CONDA_PREFIX" -ef "$TORCH_ENV" ) ]]; then
+    echo "Activate the site Torch environment: micromamba activate $TORCH_ENV" >&2
+    exit 2
+fi
+
+"${runner[@]}" - "$SITE" "$DEVICE" <<'PY'
+import os
+import sys
+import torch
+
+site, device = sys.argv[1:]
+if device == "cpu":
+    if len(os.sched_getaffinity(0)) != 64:
+        raise SystemExit("Pinwheel: allocate all 64 physical cores (CPUs 0-63)")
+elif device == "cuda":
+    name = torch.cuda.get_device_name(0)
+    if site in ("mercury", "phoenix") and ("H200" not in name or torch.version.hip):
+        raise SystemExit(f"{site}: expected H200, found {name}")
+    if site == "odyssey" and ("MI300A" not in name or not torch.version.hip):
+        raise SystemExit(f"{site}: expected MI300A, found {name}")
+    print("Device:", name)
+else:
+    if torch.xpu.device_count() != 1:
+        raise SystemExit("Aurora: expose exactly one PVC tile")
+    print("Device:", torch.xpu.get_device_name(0))
+PY
+
+if [[ -e "$OUT/torch" || -e "$OUT/ceiling.csv" ]]; then
+    echo "Output already exists in $OUT; set OUTPUT_ROOT to a fresh directory." >&2
+    exit 2
+fi
+
+echo "$SITE: compiled PyTorch, 10000000 events, grid=$GRID, warmups=$WARMUP, iterations=$ITERS"
+"${runner[@]}" -m empirical_roofline.run \
+    --platform "$PLATFORM" \
+    --out "$OUT/torch" \
+    "${profiler_flags[@]}" -- \
+    --backend torch \
+    --events 10000000 \
+    --grid "$GRID" \
+    --warmup "$WARMUP" \
+    --iterations "$ITERS" \
+    --seed "$SEED" \
+    "${workload_flags[@]}"
+
+"${runner[@]}" -m empirical_roofline.ceiling \
+    --platform "$PLATFORM" \
+    --out "$OUT/ceiling.csv" \
+    "${ceiling_flags[@]}"
