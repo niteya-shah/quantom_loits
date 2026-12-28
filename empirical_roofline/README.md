@@ -62,18 +62,18 @@ python -m empirical_roofline.run --platform amd \
 Aurora (one PVC tile, same tile visibility and affinity as the training run):
 
 ```bash
-module load oneapi
-python -m pip install --only-binary=:all: ittapi==1.2.1
+module load frameworks
+module load pti-gpu
+export GTPIN_ROOT="$HOME/local/gtpin"
 SITE=aurora bash run_roofline_experiments.sh
 ```
 
-Use `SITE=aurora RESUME=1 bash run_roofline_experiments.sh` to reuse timing
-after a failed collection. Advisor uses the official Python ITT bindings
-and excludes large CPU-side libraries from both collection phases.
-Set `LOITS_ADVISOR_EXCLUDE` to a comma-separated list to change this filter,
-or to an empty string to disable it. The runner does not impose a timeout.
-For Intel specify `--advisor-root /path/to/advisor` if it cannot be derived
-from the executable. The installation needs the installed Python API examples.
+The PVC runner uses unitrace and GTPin 4.7. It builds a modified copy of
+the installed SIMDProf example, verifies a one-million-element FP64 add,
+and loads the tool directly before importing PyTorch. The original GTPin
+installation is unchanged. Use `RESUME=1` to reuse the unprofiled timing
+after a failed collection. An explicitly supplied `ADVISOR_ROOT` selects
+the legacy Advisor path instead.
 Export `LOITS_CUDART` or `LOITS_ROCTX` to
 an absolute shared-library path if the respective GPU library is not visible
 to the dynamic loader.
@@ -99,12 +99,11 @@ OOM or profiling failures are errors, never zero-valued measurements.
   LOITS ranges, including dispatches on other host threads. One counter
   per pass avoids incompatible PMC groups; this can be slow. Raw output
   includes warmup dispatches but aggregation excludes them.
-- PVC: Advisor survey and characterization, scoped by ITT pause/resume,
-  export the installed survey_gpu.py metrics. Aggregate the total GFlop
-  and GPU memory data transferred (GB) fields, not the per-second metrics
-  or CARM source-level traffic. Verify on the installed PVC version that
-  the transfer field is the measured device DRAM/HBM metric; do not
-  publish it as HBM if that metric is unavailable.
+- PVC: unitrace ComputeBasic HBM read/write bytes and GTPin active-lane
+  counts for FP32/FP64 add, multiply, and multiply-accumulate instructions
+  (two FLOPs per multiply-accumulate). Both passes select the same
+  synchronized LOITS regions. Raw reports and build logs are retained.
+
 
 FLOP definitions are profiler-specific; the CPU hardware event combines
 FP precisions. GPU counts measure kernel activity, not CPU-side operations
@@ -130,8 +129,7 @@ FMA throughput and large-buffer streaming copy bandwidth (useful read/write
 bytes). CPU uses GCC/OpenMP/AVX2 FMA and non-temporal stores; GPUs use the
 installed Triton backend with a sweep of block/grid sizes. These are measured
 achieved calibration rates, not theoretical peaks; check them against device
-specifications. Intel's Advisor also exports its own roof measurements for
-cross-checking.
+specifications.
 
 ```bash
 taskset -c 0-63 python -m empirical_roofline.ceiling --platform cpu \

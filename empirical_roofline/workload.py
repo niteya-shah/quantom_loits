@@ -27,6 +27,16 @@ class Region:
         elif platform == "intel":
             import ittapi.compat as itt
             self.itt = itt
+        elif platform == "intel-memory":
+            os.environ["PTI_ENABLE_COLLECTION"] = "0"
+        elif platform == "intel-flops":
+            self.core = ctypes.CDLL(os.environ["LOITS_GTPIN_LIB"], mode=ctypes.RTLD_GLOBAL)
+            self.lib = ctypes.CDLL(os.environ["LOITS_GTPIN_TOOL"], mode=ctypes.RTLD_GLOBAL)
+            self.lib.GTPin_Entry.argtypes = [ctypes.c_int, ctypes.POINTER(ctypes.c_char_p)]
+            self.lib.GTPin_Entry.restype = None
+            self.lib.GTPin_Entry(0, (ctypes.c_char_p * 1)(None))
+            self.lib.LOITS_GTPin_SetEnabled.argtypes = [ctypes.c_int]
+            self.lib.LOITS_GTPin_SetEnabled.restype = None
 
     def switch(self, enabled):
         if self.platform == "cpu":
@@ -45,6 +55,10 @@ class Region:
                 self.lib.roctxRangeStop(self.range_id)
         elif self.platform == "intel":
             (self.itt.resume if enabled else self.itt.pause)()
+        elif self.platform == "intel-memory":
+            os.environ["PTI_ENABLE_COLLECTION"] = str(int(enabled))
+        elif self.platform == "intel-flops":
+            self.lib.LOITS_GTPin_SetEnabled(int(enabled))
 
     @contextmanager
     def measure(self, name, enabled):
@@ -165,7 +179,7 @@ def main():
     p.add_argument("--warmup", type=int, default=3)
     p.add_argument("--iterations", type=int, default=3)
     p.add_argument("--eager", action="store_true")
-    p.add_argument("--platform", choices=["timing","cpu","nvidia","amd","intel"], default="timing")
+    p.add_argument("--platform", choices=["timing","cpu","nvidia","amd","intel","intel-memory","intel-flops"], default="timing")
     p.add_argument("--output", type=Path, required=True)
     a = p.parse_args()
     if min(a.events, a.grid-1, a.threads, a.warmup, a.iterations) < 1:

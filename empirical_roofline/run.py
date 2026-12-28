@@ -11,16 +11,16 @@ from pathlib import Path
 from . import counters
 
 
-def execute(command, directory, env, name, stdout=None):
+def execute(command, directory, env, name, stdout=None, cwd=None):
     print("+", " ".join(map(str, command)), flush=True)
     with (directory / (name + ".command.json")).open("w") as f:
         json.dump(list(map(str, command)), f, indent=2)
     with (directory / (name + ".log")).open("w") as log:
         if stdout is None:
-            subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+            subprocess.run(command, env=env, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, check=True)
         else:
             with Path(stdout).open("w") as out:
-                subprocess.run(command, env=env, stdout=out, stderr=log, check=True)
+                subprocess.run(command, env=env, cwd=cwd, stdout=out, stderr=log, check=True)
 
 
 def main():
@@ -36,10 +36,15 @@ def main():
     out.mkdir(parents=True, exist_ok=a.resume)
     env = dict(os.environ, LC_ALL="C")
     platform = a.platform
-    tool = {"cpu":"perf", "nvidia":"ncu", "amd":env.get("LOITS_ROCPROFV3", "rocprofv3"), "intel":"advisor"}[platform]
+    intel_lowlevel = platform == "intel" and a.advisor_root is None
+    if intel_lowlevel:
+        for key in ("ZET_ENABLE_PROGRAM_INSTRUMENTATION", "ZET_ENABLE_METRICS", "PTI_ENABLE_COLLECTION"):
+            env.pop(key, None)
+    tool = {"cpu":"perf", "nvidia":"ncu", "amd":env.get("LOITS_ROCPROFV3", "rocprofv3"),
+            "intel":"unitrace" if intel_lowlevel else "advisor"}[platform]
     if not shutil.which(tool):
         p.error(f"{tool} is not on PATH")
-    if platform == "intel":
+    if platform == "intel" and not intel_lowlevel:
         try:
             import ittapi.compat
         except ImportError:
@@ -70,7 +75,8 @@ def main():
                   "affinity": sorted(os.sched_getaffinity(0)), "hostname": os.uname().nodename,
                   "env": {k:v for k,v in env.items() if k.startswith(
                       ("OMP_", "MKL_", "QUANTOM_", "ACPP_", "SYCL_", "ZE_", "ONEAPI_",
-                       "CUDA_", "HIP_", "ROCR_", "XLA_", "JAX_", "TRITON_", "TORCHINDUCTOR_", "LOITS_", "LOADEDMODULES"))}}
+                       "CUDA_", "HIP_", "ROCR_", "XLA_", "JAX_", "TRITON_", "TORCHINDUCTOR_", "LOITS_",
+                       "GTPIN_", "ZET_", "PTI_", "LOADEDMODULES"))}}
     for name, command in (("git",["git","rev-parse","HEAD"]), ("tool",[tool,"--version"]),
                           ("packages",[sys.executable,"-m","pip","freeze"])):
         result = subprocess.run(command, text=True, capture_output=True)
@@ -117,6 +123,9 @@ def main():
         execute([tool,"-i",str(jobs),"--marker-trace","--output-format","csv",
                  "--output-directory",str(raw),"--",*target("amd",measured)], out, env, "rocprof")
         fp, data = counters.amd(raw, 3*timing["iterations"])
+    elif intel_lowlevel:
+        from .intel import profile
+        fp, data = profile(out, env, target, execute)
     else:
         root = a.advisor_root or Path(shutil.which("advisor")).resolve().parent.parent
         root = root.resolve()

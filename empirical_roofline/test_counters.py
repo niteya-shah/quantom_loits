@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from . import counters
+from . import counters, intel
 
 
 class CounterTests(unittest.TestCase):
@@ -50,6 +50,25 @@ class CounterTests(unittest.TestCase):
                        "gpu_memory_data_transferred_gb___: 0.3\n====\n"
                        "Instruction Mix Dataset\n")
         self.assertEqual(counters.intel(p), (2e8,3e8))
+
+    def test_unitrace(self):
+        p = self.write("ComputeBasic.metrics.1.csv",
+                       "\n=== Device #0 Metrics ===\n\n"
+                       "Kernel,GlobalInstanceId,GPU_MEMORY_BYTE_READ[bytes],GPU_MEMORY_BYTE_WRITE[bytes],ReportError\n"
+                       '"kernel<int, double>",1,2048,512,0\n'
+                       "kernel2,2,512,1024,0\n")
+        self.assertEqual(intel.hbm(self.temp.name), 4096)
+        p.write_text(p.read_text().replace("512,1024,0", "512,1024,1"))
+        with self.assertRaises(ValueError):
+            intel.hbm(self.temp.name)
+
+    def test_gtpin(self):
+        p = self.write("simdprof.txt", "LOITS_FP32_FLOPS: 10\n"
+                       "LOITS_FP64_FLOPS: 200\nLOITS_GTPIN_ERRORS: 0\n")
+        self.assertEqual(intel.flops(self.temp.name), (10, 200))
+        p.write_text(p.read_text().replace("ERRORS: 0", "ERRORS: 1"))
+        with self.assertRaises(ValueError):
+            intel.flops(self.temp.name)
 
 
 if __name__ == "__main__":
