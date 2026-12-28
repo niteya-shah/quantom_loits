@@ -65,6 +65,24 @@ PYCPU
         PLATFORM=amd
         DEVICE=cuda
         export ROCM_HOME="${CONDA_PREFIX:?Activate $TORCH_ENV}" ROCM_PATH="$CONDA_PREFIX"
+        PROFILER_ROOT="${PROFILER_ROOT:-/opt/rocm-7.2.4}"
+        export LOITS_ROCPROFV3="$PROFILER_ROOT/bin/rocprofv3"
+        if [[ ! -x "$LOITS_ROCPROFV3" ]]; then
+            echo "Missing ROCm profiler: $LOITS_ROCPROFV3" >&2
+            exit 2
+        fi
+        if [[ -z "${LOITS_ROCTX:-}" ]]; then
+            for lib in "$PROFILER_ROOT"/lib{,64}/librocprofiler-sdk-roctx.so{,.1}; do
+                if [[ -f "$lib" ]]; then
+                    export LOITS_ROCTX="$lib"
+                    break
+                fi
+            done
+        fi
+        if [[ ! -f "${LOITS_ROCTX:-}" ]]; then
+            echo "Missing matching ROCTx library; set LOITS_ROCTX" >&2
+            exit 2
+        fi
         ;;
     aurora)
         PLATFORM=intel

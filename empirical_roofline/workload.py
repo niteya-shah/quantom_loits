@@ -17,6 +17,8 @@ class Region:
         elif platform == "nvidia":
             self.lib = ctypes.CDLL(os.environ.get("LOITS_CUDART", "libcudart.so.12"))
         elif platform == "amd":
+            # The external profiler is already initialized; avoid reinitializing the bundled SDK.
+            os.environ["ROCPROFILER_LIBRARY_CTOR"] = "0"
             self.lib = ctypes.CDLL(os.environ.get("LOITS_ROCTX", "librocprofiler-sdk-roctx.so"))
             self.lib.roctxRangeStartA.argtypes = [ctypes.c_char_p]
             self.lib.roctxRangeStartA.restype = ctypes.c_uint64

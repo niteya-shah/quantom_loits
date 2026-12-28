@@ -36,7 +36,7 @@ def main():
     out.mkdir(parents=True, exist_ok=a.resume)
     env = dict(os.environ, LC_ALL="C")
     platform = a.platform
-    tool = {"cpu":"perf", "nvidia":"ncu", "amd":"rocprofv3", "intel":"advisor"}[platform]
+    tool = {"cpu":"perf", "nvidia":"ncu", "amd":env.get("LOITS_ROCPROFV3", "rocprofv3"), "intel":"advisor"}[platform]
     if not shutil.which(tool):
         p.error(f"{tool} is not on PATH")
     device = {"cpu":"cpu", "nvidia":"cuda", "amd":"cuda", "intel":"xpu"}[platform]
@@ -109,7 +109,7 @@ def main():
         jobs = out/"pmc.txt"
         jobs.write_text("".join(f"pmc: {metric}\n" for metric in [*counters.AMD_WEIGHT,*counters.AMD_MEMORY]))
         raw = out/"rocprof"
-        execute(["rocprofv3","-i",str(jobs),"--marker-trace","--output-format","csv",
+        execute([tool,"-i",str(jobs),"--marker-trace","--output-format","csv",
                  "--output-directory",str(raw),"--",*target("amd",measured)], out, env, "rocprof")
         fp, data = counters.amd(raw, 3*timing["iterations"])
     else:
