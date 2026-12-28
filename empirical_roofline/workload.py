@@ -65,6 +65,9 @@ def torch_sampler(args, region):
     from loits import LOITS
     from pytorch.theory import TorchProxyTheoryLite
 
+
+    if region.platform == "intel":
+        region.switch(False)
     device = torch.device(args.device)
     if device.type == "cpu":
         if args.backend == "cpp":
