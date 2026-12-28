@@ -23,6 +23,22 @@ regions and counts are retained. Use a new output directory for each case.
 
 ## Counter collection
 
+Run the site runner with `BACKEND=triton` to collect the same whole-LOITS
+roofline for hand-written Triton. The default backend remains compiled
+PyTorch. Results are written to `$OUTPUT_ROOT/$SITE/$BACKEND/`; both
+implementations share the existing site-level `ceiling.csv`.
+
+```bash
+SITE=pinwheel BACKEND=triton bash run_roofline_experiments.sh
+SITE=mercury BACKEND=triton bash run_roofline_experiments.sh
+SITE=odyssey BACKEND=triton bash run_roofline_experiments.sh
+SITE=aurora BACKEND=triton OUTPUT_ROOT=results/empirical_roofline_gtpin bash run_roofline_experiments.sh
+```
+
+Use the same output root, device allocation, grid, seed, warmups and
+iterations as the PyTorch run. Pinwheel automatically uses its installed
+Triton CPU environment and launcher with the same 64 physical cores.
+
 Use `--events 10000 --iterations 1` for a first pilot before using the default
 10^7 events and three iterations. The output directory must not already exist.
 

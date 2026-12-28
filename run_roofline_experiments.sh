@@ -5,6 +5,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
 SITE="${SITE:?Set SITE to pinwheel, mercury, phoenix, odyssey, or aurora}"
+BACKEND="${BACKEND:-torch}"
+case "$BACKEND" in
+    torch|triton) ;;
+    *) echo "Unsupported BACKEND=$BACKEND (expected torch or triton)" >&2; exit 2 ;;
+esac
 GRID="${GRID:-100}"
 WARMUP="${WARMUP:-5}"
 ITERS="${ITERS:-3}"
@@ -12,6 +17,7 @@ SEED="${SEED:-0}"
 OUTPUT_ROOT="${OUTPUT_ROOT:-results/empirical_roofline}"
 OUT="$OUTPUT_ROOT/$SITE"
 TORCH_ENV="$ROOT/.envs/$SITE/torch"
+TRITON_CPU_ENV="$ROOT/.envs/$SITE/triton-cpu"
 export QUANTOM_SITE="$SITE"
 export TRITON_HOME="$ROOT/.cache/$SITE/triton"
 export TRITON_CACHE_DIR="$TRITON_HOME/cache"
@@ -137,19 +143,25 @@ else:
     print("Device:", torch.xpu.get_device_name(0))
 PY
 
+workload_runner=("${runner[@]}")
+if [[ "$SITE" == pinwheel && "$BACKEND" == triton ]]; then
+    workload_runner=(taskset -c "$CPUSET" micromamba run -p "$TRITON_CPU_ENV"
+        bash "$ROOT/triton_backend/run-cpu.sh" python)
+fi
+
 if [[ "${RESUME:-0}" == 1 ]]; then
     profiler_flags+=(--resume)
-elif [[ -e "$OUT/torch" || -e "$OUT/ceiling.csv" ]]; then
-    echo "Output already exists in $OUT; set OUTPUT_ROOT to a fresh directory." >&2
+elif [[ -e "$OUT/$BACKEND" ]]; then
+    echo "Output already exists in $OUT/$BACKEND; use RESUME=1 after a failure or a fresh OUTPUT_ROOT." >&2
     exit 2
 fi
 
-echo "$SITE: compiled PyTorch, 10000000 events, grid=$GRID, warmups=$WARMUP, iterations=$ITERS"
-"${runner[@]}" -m empirical_roofline.run \
+echo "$SITE: $BACKEND, 10000000 events, grid=$GRID, warmups=$WARMUP, iterations=$ITERS"
+"${workload_runner[@]}" -m empirical_roofline.run \
     --platform "$PLATFORM" \
-    --out "$OUT/torch" \
+    --out "$OUT/$BACKEND" \
     "${profiler_flags[@]}" -- \
-    --backend torch \
+    --backend "$BACKEND" \
     --events 10000000 \
     --grid "$GRID" \
     --warmup "$WARMUP" \
@@ -157,7 +169,11 @@ echo "$SITE: compiled PyTorch, 10000000 events, grid=$GRID, warmups=$WARMUP, ite
     --seed "$SEED" \
     "${workload_flags[@]}"
 
-"${runner[@]}" -m empirical_roofline.ceiling \
-    --platform "$PLATFORM" \
-    --out "$OUT/ceiling.csv" \
-    "${ceiling_flags[@]}"
+if [[ -s "$OUT/ceiling.csv" ]]; then
+    echo "Reusing ceiling: $OUT/ceiling.csv"
+else
+    "${runner[@]}" -m empirical_roofline.ceiling \
+        --platform "$PLATFORM" \
+        --out "$OUT/ceiling.csv" \
+        "${ceiling_flags[@]}"
+fi
