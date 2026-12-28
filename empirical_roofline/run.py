@@ -39,6 +39,11 @@ def main():
     tool = {"cpu":"perf", "nvidia":"ncu", "amd":env.get("LOITS_ROCPROFV3", "rocprofv3"), "intel":"advisor"}[platform]
     if not shutil.which(tool):
         p.error(f"{tool} is not on PATH")
+    if platform == "intel":
+        try:
+            import ittapi.compat
+        except ImportError:
+            p.error("install ittapi: python -m pip install --only-binary=:all: ittapi==1.2.1")
     device = {"cpu":"cpu", "nvidia":"cuda", "amd":"cuda", "intel":"xpu"}[platform]
     cmd = [sys.executable, "-m", "empirical_roofline.workload", "--device", device, *work]
 
@@ -65,7 +70,7 @@ def main():
                   "affinity": sorted(os.sched_getaffinity(0)), "hostname": os.uname().nodename,
                   "env": {k:v for k,v in env.items() if k.startswith(
                       ("OMP_", "MKL_", "QUANTOM_", "ACPP_", "SYCL_", "ZE_", "ONEAPI_",
-                       "CUDA_", "HIP_", "ROCR_", "XLA_", "JAX_", "TRITON_", "LOITS_", "LOADEDMODULES"))}}
+                       "CUDA_", "HIP_", "ROCR_", "XLA_", "JAX_", "TRITON_", "TORCHINDUCTOR_", "LOITS_", "LOADEDMODULES"))}}
     for name, command in (("git",["git","rev-parse","HEAD"]), ("tool",[tool,"--version"]),
                           ("packages",[sys.executable,"-m","pip","freeze"])):
         result = subprocess.run(command, text=True, capture_output=True)
@@ -115,18 +120,15 @@ def main():
     else:
         root = a.advisor_root or Path(shutil.which("advisor")).resolve().parent.parent
         root = root.resolve()
-        header = root/"include"
-        library = root/"lib64"/"libittnotify.a"
         examples = root/"pythonapi"/"examples"
-        if not (library.exists() and (header/"ittnotify.h").exists() and (examples/"survey_gpu.py").exists()):
-            p.error("specify --advisor-root containing include/, lib64/, pythonapi/examples/")
-        shim = out/"itt.so"
-        execute(["cc","-shared","-fPIC",f"-I{header}",str(Path(__file__).with_name("itt.c")),
-                 str(library),"-ldl","-o",str(shim)], out, env, "itt")
-        env["LOITS_ITT_LIBRARY"] = str(shim)
+        if not all((examples/name).exists() for name in ("survey_gpu.py", "gpu_roofs.py")):
+            p.error("specify --advisor-root containing pythonapi/examples/")
+        excluded = env.get("LOITS_ADVISOR_EXCLUDE", "libtorch_cpu.so,libtorch_python.so,libmkl_core.so")
+        scope = ["--module-filter-mode=exclude", f"--module-filter={excluded}"] if excluded else []
         project = out/"advisor"
         for phase, options in [("survey",[]),("tripcounts",["--flop","--no-trip-counts"])]:
             execute(["advisor",f"--collect={phase}","--profile-gpu","--start-paused",
+                     "--profile-python=off",*scope,
                      f"--project-dir={project}",*options,"--",*target("intel",measured)],
                     out, env, phase)
         raw = out/"advisor_gpu.txt"

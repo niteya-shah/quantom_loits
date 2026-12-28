@@ -89,6 +89,7 @@ PYCPU
         DEVICE=xpu
         export ZE_FLAT_DEVICE_HIERARCHY=FLAT
         export ZE_AFFINITY_MASK="${ZE_AFFINITY_MASK:-0}"
+        export TORCHINDUCTOR_COMPILE_THREADS="${TORCHINDUCTOR_COMPILE_THREADS:-1}"
         if [[ -n "${ADVISOR_ROOT:-}" ]]; then
             profiler_flags+=(--advisor-root "$ADVISOR_ROOT")
         fi

@@ -25,7 +25,8 @@ class Region:
             self.lib.roctxRangeStop.argtypes = [ctypes.c_uint64]
             self.lib.roctxRangeStop.restype = None
         elif platform == "intel":
-            self.lib = ctypes.CDLL(os.environ["LOITS_ITT_LIBRARY"])
+            import ittapi.compat as itt
+            self.itt = itt
 
     def switch(self, enabled):
         if self.platform == "cpu":
@@ -43,7 +44,7 @@ class Region:
             else:
                 self.lib.roctxRangeStop(self.range_id)
         elif self.platform == "intel":
-            (self.lib.loits_resume if enabled else self.lib.loits_pause)()
+            (self.itt.resume if enabled else self.itt.pause)()
 
     @contextmanager
     def measure(self, name, enabled):

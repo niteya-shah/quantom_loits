@@ -63,13 +63,18 @@ Aurora (one PVC tile, same tile visibility and affinity as the training run):
 
 ```bash
 module load oneapi
-python -m empirical_roofline.run --platform intel \
-    --out results/empirical_roofline/aurora/torch -- --backend torch
+python -m pip install --only-binary=:all: ittapi==1.2.1
+SITE=aurora bash run_roofline_experiments.sh
 ```
 
+Use `SITE=aurora RESUME=1 bash run_roofline_experiments.sh` to reuse timing
+after a failed collection. Advisor uses the official Python ITT bindings
+and excludes large CPU-side libraries from both collection phases.
+Set `LOITS_ADVISOR_EXCLUDE` to a comma-separated list to change this filter,
+or to an empty string to disable it. The runner does not impose a timeout.
 For Intel specify `--advisor-root /path/to/advisor` if it cannot be derived
-from the executable. The installation needs headers, libittnotify.a, and
-the installed Python API examples. Export `LOITS_CUDART` or `LOITS_ROCTX` to
+from the executable. The installation needs the installed Python API examples.
+Export `LOITS_CUDART` or `LOITS_ROCTX` to
 an absolute shared-library path if the respective GPU library is not visible
 to the dynamic loader.
 
