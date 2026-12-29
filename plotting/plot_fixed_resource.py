@@ -39,7 +39,7 @@ def _gpu_implementation_label(key):
     _site, backend, implementation, _device, _threads = key
     if backend == "sycl":
         if implementation.startswith("acpp-"):
-            return "AdaptiveCPP"
+            return "AdaptiveCpp"
         if implementation.startswith("dpcpp-"):
             return "DPC++"
     if backend == "torch":
@@ -51,7 +51,7 @@ def _gpu_implementation_label(key):
 
 def _gpu_implementation_rank(key):
     label = _gpu_implementation_label(key)
-    order = {"AdaptiveCPP": 0, "DPC++": 1, "PyTorch": 2, "Triton": 3}
+    order = {"AdaptiveCpp": 0, "DPC++": 1, "PyTorch": 2, "Triton": 3}
     return (order.get(label, 99), label)
 
 
@@ -63,7 +63,7 @@ def _cpu_implementation_label(key):
         return "OpenMP"
     if backend == "sycl":
         if implementation.startswith("acpp-"):
-            return "AdaptiveCPP"
+            return "AdaptiveCpp"
         if implementation.startswith("dpcpp-"):
             return "DPC++"
     if backend == "torch":

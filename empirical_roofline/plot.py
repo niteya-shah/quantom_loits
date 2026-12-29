@@ -10,9 +10,9 @@ import numpy as np
 DATA = Path(__file__).with_name("data")
 HARDWARE = {
     "cpu": ("EPYC 7513 (64 cores)", "#161616"),
-    "nvidia": ("H200", "#20a33c"),
-    "amd": ("MI300A", "#e32e35"),
-    "intel": ("PVC", "#1674e8"),
+    "nvidia": ("NVIDIA H200", "#20a33c"),
+    "amd": ("AMD MI300A", "#e32e35"),
+    "intel": ("INTEL PVC", "#1674e8"),
 }
 IMPLEMENTATIONS = {
     "torch": ("Compiled PyTorch", "o"),
@@ -88,15 +88,15 @@ def main():
     if overlay:
         handles = [Line2D([0], [0], color=HARDWARE[k][1], lw=2.2, label=HARDWARE[k][0])
                    for k in platforms]
-        fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.5, .98),
+        fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(.74, .28),
                    ncol=len(handles), frameon=False, fontsize=10.3,
-                   handlelength=1.6, columnspacing=1.25)
+                   handlelength=1.6, columnspacing=1.25, ncols=2)
     markers = [Line2D([0], [0], color="black", marker=marker, markerfacecolor="#999999",
                       markersize=7.5, linestyle="none", label=label)
                for key, (label, marker) in IMPLEMENTATIONS.items()
                if key in {r["implementation"] for r in rows}]
     fig.legend(handles=markers, loc="upper center",
-               bbox_to_anchor=(.5, .92 if overlay else .98),
+               bbox_to_anchor=(.73, .35 if overlay else .98),
                ncol=len(markers), frameon=False, fontsize=10.3)
     if overlay:
         fig.subplots_adjust(left=.135, right=.985, bottom=.125, top=.82)

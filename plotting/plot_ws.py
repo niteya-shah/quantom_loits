@@ -15,7 +15,7 @@ def _cpu_label(backend, implementation):
         return "PyTorch (compiled)" if "-eager" not in implementation else "PyTorch (eager)"
     if backend == "sycl":
         if implementation.startswith("acpp-"):
-            return "AdaptiveCPP"
+            return "AdaptiveCpp"
         if implementation.startswith("dpcpp-"):
             return "DPC++"
     if backend == "triton":

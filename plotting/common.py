@@ -27,7 +27,7 @@ BACKWARD_STAGES = [
             "loits::backward::interpolation_q2",
         },
     ),
-    ("B: Flatten", {"loits::backward::flatten_x", "loits::backward::flatten_q2", "loits::backward::state_pack"}),
+    ("B: Flatten VJP", {"loits::backward::flatten_x", "loits::backward::flatten_q2", "loits::backward::state_pack"}),
     ("B: CDF VJP", {"loits::backward::cdf_x", "loits::backward::cdf_q2"}),
     ("B: Density VJP", {"loits::backward::rho_x", "loits::backward::rho_q2"}),
 ]

@@ -28,7 +28,7 @@ STYLES = {
     "triton": ("Triton", "#168378", "s", "-"),
     "acpp": ("AdaptiveCpp", "#769238", "^", "--"),
     "dpcpp": ("DPC++", "#7955A6", "v", "-."),
-    "jax": ("Jax", "#BF4D75", "P", "--"),
+    "jax": ("JAX", "#BF4D75", "P", "--"),
     "torch-eager": ("PyTorch eager", "#2464A6", "o", ":"),
     "jax-eager": ("JAX eager", "#BF4D75", "P", ":"),
 }
@@ -379,6 +379,9 @@ def table(path,headers,rows,caption,label,wide=False,align=None,size=r"\footnote
            rf"\caption{{{caption}}}",rf"\label{{{label}}}",
            rf"\begin{{tabular*}}{{{width}}}{{@{{\extracolsep{{\fill}}}}{align}@{{}}}}",
            r"\toprule"," & ".join(headers)+r" \\",r"\midrule"]
+    if path.stem in {"tab4_frameworks", "tabA4_profiles", "tabA5_cpu_threads", "tabA6_frameworks_full", "tabA7_gpu_times"}:
+        rows = [[re.sub(r"(?<=[0-9}])\s*/\s*(?=[0-9]|\\textbf\{)", lambda _: r"\,/\,", cell)
+                 for cell in row] for row in rows]
     lines += [" & ".join(row)+r" \\" if row else r"\addlinespace[2pt]" for row in rows]
     lines += [r"\bottomrule",r"\end{tabular*}",rf"\end{{{env}}}"]
     path.write_text("\n".join(lines)+"\n")
@@ -468,6 +471,16 @@ def main_tables(folder,training,profiles,diag,workload,metadata,oom,sloc):
 
 
 def appendix_tables(folder,training,profiles,metadata):
+    rows=[]
+    for site in ("mercury","odyssey","aurora"):
+        if rows: rows.append([])
+        impls=[i for i in NATIVE if all(key(site,i,e) in profiles for e in EVENTS)]
+        for j,i in enumerate(impls):
+            cells=[f"{fmt(training[key(site,i,e)].mean())}/{fmt(profiles[key(site,i,e)][0].sum())}" for e in EVENTS]
+            rows.append([{"mercury":"H200","odyssey":"MI300A","aurora":"PVC"}[site] if j==0 else "",STYLES[i][0],*cells])
+    table(folder/"tabA7_gpu_times.tex",["Device","Implementation",*[rf"$10^{i}$" for i in range(4,8)]],rows,
+          "Mean uninstrumented GAN iteration time and separately profiled LOITS time (GAN/LOITS, ms).",
+          "tab:gpu_times",wide=True,align="llrrrr",size=r"\scriptsize")
     # Test-source criteria, not measured errors or pass/fail records.
     rows=[
         ["Serial C++ / OpenMP",r"$10^{-12}/10^{-12}$",r"$10^{-10}/2\times10^{-12}$"],
@@ -491,14 +504,16 @@ def appendix_tables(folder,training,profiles,metadata):
     table(folder/"tabA2_software.tex",["Device","PyTorch","JAX","AdaptiveCpp / LLVM","DPC++"],rows,
           "Software versions and compiler revisions. Triton 3.7.1 was used on H200 and Triton-ROCm 3.7.1 on MI300A; Triton CPU was version 3.9.0+cpu.",
           "tab:software",wide=True,align="lllll",size=r"\scriptsize")
+    selectors = " / ".join(r"\texttt{" + metadata[key(site,"dpcpp",10000)]["runtime_env"]["ONEAPI_DEVICE_SELECTOR"].replace("_",r"\_") + "}" for site in SITES)
+    offload = metadata[key("aurora","dpcpp",10000)]["runtime_env"]["OMP_TARGET_OFFLOAD"]
     env_rows=[
         ("CPU (all)",["OMP_NUM_THREADS","MKL_NUM_THREADS","QUANTOM_CPU_THREADS"],["$p$","$p$","$p$"]),
         ("CPU (all)",["OMP_PLACES","OMP_PROC_BIND","OMP_DYNAMIC"],["threads","spread","FALSE"]),
         ("AdaptiveCpp",["ACPP_VISIBILITY_MASK"],["omp / cuda / hip"]),
-        ("DPC++",["ONEAPI_DEVICE_SELECTOR"],[r"native\_cpu:cpu / cuda:gpu / hip:gpu / level\_zero:gpu"]),
+        ("DPC++",["ONEAPI_DEVICE_SELECTOR"],[selectors]),
         ("DPC++ CPU",["SYCL_NATIVE_CPU_HOST_THREADS"],["$p$"]),
         ("JAX GPU",["XLA_CLIENT_MEM_FRACTION","XLA_PYTHON_CLIENT_PREALLOCATE","XLA_PYTHON_CLIENT_ALLOCATOR"],["0.99","true","default"]),
-        ("Aurora",["ZE_FLAT_DEVICE_HIERARCHY","ZE_AFFINITY_MASK","ZE_ENABLE_PCI_ID_DEVICE_ORDER","OMP_TARGET_OFFLOAD"],["FLAT","0","1","MANDATORY"])
+        ("Aurora",["ZE_FLAT_DEVICE_HIERARCHY","ZE_AFFINITY_MASK","ZE_ENABLE_PCI_ID_DEVICE_ORDER","OMP_TARGET_OFFLOAD"],["FLAT","0","1",offload])
     ]
     rows=[]
     for scope,keys,vals in env_rows:
@@ -556,6 +571,8 @@ def main():
     smt(training,figs/"appendix")
     main_tables(tabs,training,profiles,diag,workload,metadata,oom,sloc)
     appendix_tables(tabs,training,profiles,metadata)
+    from plotting.plot_portability import generate as portability
+    portability(training, profiles, sloc, figs)
 
 
 if __name__=="__main__":
