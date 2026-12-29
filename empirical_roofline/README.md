@@ -163,8 +163,21 @@ python -m empirical_roofline.ceiling --platform intel \
     --out results/empirical_roofline/aurora/ceiling.csv
 ```
 
-Run each ceiling on its corresponding device. Plot after collecting the raw
-outputs from all sites (one ceiling per architecture and resource configuration):
+The measured PyTorch and Triton points at 10^7 events and their four
+hardware ceilings are included in `empirical_roofline/data/points.csv` and
+`empirical_roofline/data/ceilings.csv`. The rows preserve the measured
+FLOP counts, memory traffic and timings over three iterations. PVC uses one
+tile, and EPYC uses 64 physical cores.
+
+Regenerate the overlay and four-panel plots (PDF and PNG) from these data:
+
+```bash
+python -m empirical_roofline.plot
+python -m empirical_roofline.plot --layout panels
+```
+
+Use `--backend torch` or `--backend triton` to plot just one implementation.
+For new measurements, supply the corresponding point and ceiling files:
 
 ```bash
 python -m empirical_roofline.plot \
