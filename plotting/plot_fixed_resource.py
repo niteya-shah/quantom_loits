@@ -46,12 +46,14 @@ def _gpu_implementation_label(key):
         return "PyTorch"
     if backend == "triton":
         return "Triton"
+    if backend == "openmp":
+        return "OpenMP"
     return implementation
 
 
 def _gpu_implementation_rank(key):
     label = _gpu_implementation_label(key)
-    order = {"AdaptiveCpp": 0, "DPC++": 1, "PyTorch": 2, "Triton": 3}
+    order = {"AdaptiveCpp": 0, "DPC++": 1, "PyTorch": 2, "Triton": 3, "OpenMP": 4}
     return (order.get(label, 99), label)
 
 

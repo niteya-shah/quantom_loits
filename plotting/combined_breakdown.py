@@ -24,15 +24,15 @@ def generate(root, output):
     gpu = [k for k in fixed_resource_series(rows, False) if any(key == k for key, _ in samples)]
     events = fixed_resource_events(cpu + gpu, samples, timings)
     assert events == [10**i for i in range(4, 8)]
-    assert len(cpu) == 6 and len(gpu) == 11
+    assert len(cpu) == 6 and len(gpu) == 14
     assert all(len(samples[(k,e)]["total"]) == 20 for k in cpu+gpu for e in events)
 
     mpl.rcParams["hatch.linewidth"] = 0.15
     colors = [plt.get_cmap("tab20")(idx) for idx in range(len(STAGES))]
     stage_handles = stage_legend([stage for stage, _ in STAGES], colors)
-    fig = plt.figure(figsize=(7.08, 2.83), dpi=400)
-    gs = fig.add_gridspec(2, 3, left=.060, right=.866, bottom=.14, top=.95,
-                          hspace=.25, wspace=.018, height_ratios=[1, 1], width_ratios=[4, 4, 3])
+    fig = plt.figure(figsize=(7.08, 3.05), dpi=400)
+    gs = fig.add_gridspec(2, 3, left=.060, right=.866, bottom=.18, top=.95,
+                          hspace=.25, wspace=.018, height_ratios=[1, 1], width_ratios=[5, 5, 4])
     axes = [fig.add_subplot(gs[0, :])]
     axes.extend(fig.add_subplot(gs[1, i], sharey=axes[0]) for i in range(3))
     titles = ["AMD EPYC 7513 · 64 threads", "NVIDIA H200", "AMD MI300A", "Intel PVC"]

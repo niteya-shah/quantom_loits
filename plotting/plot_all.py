@@ -141,7 +141,7 @@ def load(path):
                 total = st.mean(float(r["cpu_ms"]) for r in roots)
                 assert iteration_loits.mean() <= total * 1.01, p
                 profiles[key] = (stages.mean(axis=0), total, iteration_loits.std(ddof=1))
-    assert len(training) == 242 and len(oom) == 3 and len(profiles) == 88, (len(training), len(oom), len(profiles))
+    assert len(training) == 254 and len(oom) == 3 and len(profiles) == 100, (len(training), len(oom), len(profiles))
     return training, profiles, diagnostic, workload, metadata, oom
 
 
@@ -512,6 +512,7 @@ def appendix_tables(folder,training,profiles,metadata):
         ("AdaptiveCpp",["ACPP_VISIBILITY_MASK"],["omp / cuda / hip"]),
         ("DPC++",["ONEAPI_DEVICE_SELECTOR"],[selectors]),
         ("DPC++ CPU",["SYCL_NATIVE_CPU_HOST_THREADS"],["$p$"]),
+        ("OpenMP GPU",["OMP_TARGET_OFFLOAD"],[metadata[key("mercury","openmp",10000)]["runtime_env"]["OMP_TARGET_OFFLOAD"]]),
         ("JAX GPU",["XLA_CLIENT_MEM_FRACTION","XLA_PYTHON_CLIENT_PREALLOCATE","XLA_PYTHON_CLIENT_ALLOCATOR"],["0.99","true","default"]),
         ("Aurora",["ZE_FLAT_DEVICE_HIERARCHY","ZE_AFFINITY_MASK","ZE_ENABLE_PCI_ID_DEVICE_ORDER","OMP_TARGET_OFFLOAD"],["FLAT","0","1",offload])
     ]
