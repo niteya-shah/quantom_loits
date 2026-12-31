@@ -12,6 +12,7 @@ case "$SITE" in
 esac
 
 export LLVM_REF
+export LLVM_OPENMP_OFFLOAD=1
 TOOLCHAIN_ROOT="${TOOLCHAIN_ROOT:-$ROOT/.toolchains}"
 export LLVM_SOURCE_DIR="${LLVM_SOURCE_DIR:-$TOOLCHAIN_ROOT/sources/llvm-$LLVM_REF}"
 export LLVM_WORKDIR="$TOOLCHAIN_ROOT/work/openmp-offload-$SITE-$LLVM_REF"

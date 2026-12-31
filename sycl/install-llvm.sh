@@ -193,6 +193,9 @@ if (( LLVM_MAJOR >= 22 )); then
     "-DZLIB_LIBRARY_RELEASE:FILEPATH=$CONDA_PREFIX/lib/libz.so"
     "-DZLIB_LIBRARY_DEBUG:FILEPATH=$CONDA_PREFIX/lib/libz.so"
   )
+fi
+
+if (( LLVM_MAJOR >= 22 )) || [[ "${LLVM_OPENMP_OFFLOAD:-0}" == 1 ]]; then
   GCC_INSTALL_DIR="$(dirname "$("$CXX_BIN" -print-file-name=crtbegin.o)")"
   [[ -f "$GCC_INSTALL_DIR/crtbegin.o" ]] || {
     echo "Conda GCC runtime not found: $GCC_INSTALL_DIR" >&2
@@ -243,7 +246,7 @@ if grep -Eq '(^|[[:space:]])(-lxml2|[^[:space:]]*/libxml2\.so([.0-9]*))([[:space
   exit 2
 fi
 
-if (( LLVM_MAJOR >= 22 )); then
+if (( LLVM_MAJOR >= 22 )) || [[ "${LLVM_OPENMP_OFFLOAD:-0}" == 1 ]]; then
   cmake --build "$BUILD" --target clang lld --parallel "$JOBS"
   printf '#include <pthread.h>\nvoid *worker(void *p) { return p; }\nint main() { pthread_t t; return pthread_create(&t, 0, worker, 0) || pthread_join(t, 0); }\n' | \
     "$BUILD/bin/clang++" "--sysroot=$("$CXX_BIN" -print-sysroot)" \
