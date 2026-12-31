@@ -19,12 +19,13 @@ def availability(device):
     device = torch.device(device)
     if device.type == "cpu":
         return True, ""
-    if device.type != "cuda":
-        return False, "OpenMP offload currently supports CUDA and HIP"
+    if device.type not in ("cuda", "xpu"):
+        return False, "OpenMP offload supports CUDA, HIP and XPU"
     if not (_offload_build() / "libquantom_loits_openmp.so").is_file():
         return False, "Run openmp/build-offload.sh for this site"
-    if not torch.cuda.is_available():
-        return False, "CUDA/HIP is unavailable"
+    runtime = getattr(torch, device.type, None)
+    if runtime is None or not runtime.is_available():
+        return False, f"{device.type} is unavailable"
     return True, ""
 
 
@@ -71,18 +72,21 @@ def prepare_extension(device, verbose=False):
     device = torch.device(device)
     extension = load_extension(verbose=verbose, device=device)
     if device.type != "cpu":
-        index = torch.cuda.current_device() if device.index is None else device.index
+        runtime = getattr(torch, device.type)
+        if device.type == "xpu" and runtime.device_count() != 1:
+            raise RuntimeError("OpenMP on PVC requires exactly one visible XPU tile")
+        index = runtime.current_device() if device.index is None else device.index
         extension.set_device(index)
         if index not in _PROBED:
             x = torch.arange(1024, dtype=torch.float64, device=device)
             y = torch.empty_like(x)
-            torch.cuda.synchronize(device)
+            runtime.synchronize(device)
             if not extension.interop_probe(x, y):
                 raise RuntimeError("OpenMP target ran on the host")
             if not torch.equal(y, 2 * x + 1):
                 raise RuntimeError("OpenMP/PyTorch device pointer interoperability failed")
             _PROBED.add(index)
-        torch.cuda.synchronize(device)
+        runtime.synchronize(device)
     return extension
 
 

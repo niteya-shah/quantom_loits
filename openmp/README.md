@@ -21,7 +21,7 @@ Run the deep profiler:
 
     OMP_NUM_THREADS=32 python benchmark_training.py --backend openmp --device cpu --site instinct --events 100000 --regions --trace
 
-## GPU target offload (H200 / MI300A)
+## GPU target offload (H200 / MI300A / PVC)
 
 The CPU kernels and build are unchanged. GPU kernels use the same source with
 `QUANTOM_OPENMP_OFFLOAD`, device pointers from PyTorch, and synchronous target
@@ -57,4 +57,14 @@ Torch-allocated GPU memory. Then validate events and gradients before timing:
     SITE=mercury BACKENDS=openmp OUTPUT_ROOT=results/openmp_offload bash run_gpu_experiments.sh
 
 Replace `mercury` with `odyssey` on MI300A or `phoenix` on H200.
-PVC is not enabled in this patch.
+On Aurora, use the site frameworks environment and oneAPI compiler:
+
+    SITE=aurora bash openmp/build-offload.sh
+
+    (
+        source openmp/offload-env.sh
+        openmp_offload_environment aurora &&
+        SITE=aurora python compare_backend_torch.py --backend openmp --device xpu --events 100000 --grid 100
+    )
+
+    SITE=aurora BACKENDS=openmp OUTPUT_ROOT=results/openmp_offload bash run_gpu_experiments.sh

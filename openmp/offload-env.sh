@@ -52,6 +52,13 @@ openmp_offload_environment() {
             openmp_cuda_single_device
             openmp_cuda_runtime "$prefix" || return
             ;;
+        aurora)
+            export ZE_FLAT_DEVICE_HIERARCHY=FLAT
+            export ZE_AFFINITY_MASK="${ZE_AFFINITY_MASK:-0}"
+            export ONEAPI_DEVICE_SELECTOR=level_zero:gpu
+            export LIBOMPTARGET_PLUGIN=LEVEL_ZERO
+            export LIBOMPTARGET_DEVICETYPE=GPU
+            ;;
     esac
     export OMP_TARGET_OFFLOAD=MANDATORY
 }

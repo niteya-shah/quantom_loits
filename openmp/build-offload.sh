@@ -2,7 +2,7 @@
 set -e
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SITE="${SITE:?Set SITE to mercury, phoenix, or odyssey}"
+SITE="${SITE:?Set SITE to mercury, phoenix, odyssey, or aurora}"
 cd "$ROOT/.."
 
 case "$SITE" in
@@ -16,6 +16,10 @@ case "$SITE" in
         TARGET=amdgcn-amd-amdhsa
         CXX="${OMP_OFFLOAD_CXX:-amdclang++}"
         ;;
+    aurora)
+        TARGET=spir64_gen
+        CXX="${OMP_OFFLOAD_CXX:-icpx}"
+        ;;
     *) echo "Unsupported SITE=$SITE" >&2; exit 2 ;;
 esac
 
@@ -26,12 +30,22 @@ mkdir -p "$BUILD"
 read -r -a FLAGS <<< "${OMP_OFFLOAD_FLAGS:-}"
 HOST_FLAGS=()
 RUNTIME_FLAGS=()
+TORCH_DEVICE=cuda
 GCC="${CONDA_PREFIX:-}/bin/x86_64-conda-linux-gnu-g++"
 if [[ -x "$GCC" ]]; then
     HOST_FLAGS+=("--gcc-install-dir=$(dirname "$("$GCC" -print-file-name=crtbegin.o)")"
         "--sysroot=$("$GCC" -print-sysroot)" -L"$CONDA_PREFIX/lib"
         -Wl,-rpath,"$CONDA_PREFIX/lib" -Wl,-rpath-link,"$CONDA_PREFIX/lib")
 fi
+if [[ "$SITE" == aurora ]]; then
+    source "$ROOT/offload-env.sh"
+    openmp_offload_environment "$SITE"
+    TORCH_DEVICE=xpu
+    TARGET_FLAGS=(-fiopenmp -fopenmp-targets=spir64_gen -Xs "-device pvc")
+else
+    TARGET_FLAGS=(-fopenmp -fopenmp-offload-mandatory -fopenmp-targets="$TARGET" --offload-arch="$ARCH")
+fi
+
 if [[ "$TARGET" == nvptx64-nvidia-cuda ]]; then
     source "$ROOT/offload-env.sh"
     openmp_cuda_environment
@@ -49,7 +63,7 @@ fi
 
 "$CXX" --version | tee "$BUILD/compiler.txt"
 "$CXX" -std=c++17 -O3 -DNDEBUG -fPIC -shared -fno-math-errno \
-    -fopenmp -fopenmp-offload-mandatory -fopenmp-targets="$TARGET" --offload-arch="$ARCH" \
+    "${TARGET_FLAGS[@]}" \
     -DQUANTOM_OPENMP_OFFLOAD "${RUNTIME_FLAGS[@]}" "${HOST_FLAGS[@]}" "${FLAGS[@]}" \
     -Wl,-rpath,"$PREFIX/lib" -Wl,-rpath,"$PREFIX/lib64" \
     -Wl,-rpath,"$PREFIX/lib/x86_64-unknown-linux-gnu" \
@@ -60,4 +74,4 @@ if [[ "$TARGET" == nvptx64-nvidia-cuda ]]; then
 else
     ldd "$BUILD/libquantom_loits_openmp.so"
 fi
-QUANTOM_SITE="$SITE" OMP_TARGET_OFFLOAD=MANDATORY python -c 'from openmp.backend import prepare_extension; prepare_extension("cuda", verbose=True); print("OpenMP/PyTorch GPU interop: PASS")'
+QUANTOM_SITE="$SITE" OMP_TARGET_OFFLOAD=MANDATORY python -c 'import sys; from openmp.backend import prepare_extension; prepare_extension(sys.argv[1], verbose=True); print("OpenMP/PyTorch GPU interop: PASS")' "$TORCH_DEVICE"
