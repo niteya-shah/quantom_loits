@@ -30,24 +30,24 @@ def generate(root, output):
     mpl.rcParams["hatch.linewidth"] = 0.15
     colors = [plt.get_cmap("tab20")(idx) for idx in range(len(STAGES))]
     stage_handles = stage_legend([stage for stage, _ in STAGES], colors)
-    fig = plt.figure(figsize=(7.08, 3.05), dpi=400)
+    fig = plt.figure(figsize=(7.08, 3.20), dpi=400)
     gs = fig.add_gridspec(2, 3, left=.060, right=.866, bottom=.18, top=.95,
-                          hspace=.25, wspace=.018, height_ratios=[1, 1], width_ratios=[5, 5, 4])
+                          hspace=.30, wspace=.12, height_ratios=[1, 1], width_ratios=[5, 5, 4])
     axes = [fig.add_subplot(gs[0, :])]
     axes.extend(fig.add_subplot(gs[1, i], sharey=axes[0]) for i in range(3))
     titles = ["AMD EPYC 7513 · 64 threads", "NVIDIA H200", "AMD MI300A", "Intel PVC"]
     columns = [cpu] + [series for _, series in _gpu_device_columns(gpu)]
     for i, (ax, series, title) in enumerate(zip(axes, columns, titles)):
-        _plot_breakdown(ax, series, events, samples, colors)
+        _plot_breakdown(ax, series, events, samples, colors, cluster_width=.82 if i == 0 else .74)
         ax.set_title(title, fontsize=8.3, pad=1.8)
         ax.set_axisbelow(True)
         ax.yaxis.grid(True, which="major", linewidth=.45, alpha=.65)
         ax.set_yticks([0, 20, 40, 60, 80, 100])
         labels = [(_cpu_implementation_label(k) if i == 0 else _gpu_implementation_label(k)) for k in series]
         labels = ["Triton" if s == "triton" else "Serial C++" if s == "C++" else s for s in labels]
-        ax.set_xticks(range(len(series)), labels, rotation=0 if i == 0 else 33,
+        ax.set_xticks(range(len(series)), labels, rotation=0 if i == 0 else 40,
                       ha="center", fontsize=7.2)
-        ax.tick_params(axis="x", length=0, pad=1.8)
+        ax.tick_params(axis="x", length=0, pad=1.8 if i == 0 else 3.0)
         ax.tick_params(axis="y", labelsize=7.2)
         ax.set_xlim(-.49, len(series)-.51)
         if i in (2, 3):

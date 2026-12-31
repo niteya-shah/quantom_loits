@@ -12,9 +12,9 @@ from matplotlib.lines import Line2D
 sites = ['pinwheel', 'mercury', 'odyssey', 'aurora']
 sizes = [10**i for i in range(4, 8)]
 models = ['torch', 'jax', 'triton', 'openmp', 'cpp', 'acpp', 'dpcpp']
-pp_colors = {'torch': '#1365ad', 'triton': '#16834b', 'sycl': '#b86c0e'}
-pp_names = {'torch': 'PyTorch', 'triton': 'Triton', 'sycl': 'SYCL (best compiler)', 'dpcpp': 'DPC++'}
-names = {'torch': 'PyTorch', 'triton': 'Triton', 'sycl': 'SYCL', 'dpcpp': 'SYCL'}
+pp_colors = {'torch': '#1365ad', 'triton': '#16834b', 'sycl': '#b86c0e', 'openmp': '#8847ab'}
+pp_names = {'torch': 'PyTorch', 'triton': 'Triton', 'sycl': 'SYCL (best compiler)', 'dpcpp': 'DPC++', 'openmp': 'OpenMP'}
+names = {'torch': 'PyTorch', 'triton': 'Triton', 'sycl': 'SYCL', 'dpcpp': 'SYCL', 'openmp': 'OpenMP'}
 
 
 def aggregate(training, profiles):
@@ -97,6 +97,7 @@ def generate(training, profiles, sloc, out):
             'torch': ('PyTorch', '#1365ad', 'o'),
             'triton': ('Triton', '#16834b', 'o'),
             'sycl': ('SYCL (best compiler)', '#b86c0e', 's'),
+            'openmp': ('OpenMP', '#8847ab', 'D'),
             # 'dpcpp': ('DPC++', '#a23d86', 'D'),
         }.items():
             vals = [rdtp(results['regions'], n, model, tokens) for n in sizes]

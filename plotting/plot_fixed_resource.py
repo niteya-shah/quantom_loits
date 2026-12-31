@@ -81,8 +81,8 @@ def _gpu_device_columns(series):
     return [(site, sorted(grouped[site], key=_gpu_implementation_rank)) for site in sites]
 
 
-def _plot_breakdown(ax, series, events, stage_samples, colors):
-    positions, width = clustered_positions(len(series), len(events))
+def _plot_breakdown(ax, series, events, stage_samples, colors, cluster_width=0.82):
+    positions, width = clustered_positions(len(series), len(events), cluster_width)
     for sidx, key in enumerate(series):
         for eidx, event_count in enumerate(events):
             stats = stage_samples.get((key, event_count))
