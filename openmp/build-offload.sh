@@ -35,6 +35,7 @@ fi
 if [[ "$TARGET" == nvptx64-nvidia-cuda ]]; then
     source "$ROOT/offload-env.sh"
     openmp_cuda_environment
+    openmp_cuda_single_device
     cuda_include_flags "$CUDA_PATH"
     openmp_cuda_runtime "$PREFIX"
     HOST_FLAGS+=("--cuda-path=$CUDA_PATH" "${CUDA_INCLUDE_FLAGS[@]}"

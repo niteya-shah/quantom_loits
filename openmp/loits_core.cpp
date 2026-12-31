@@ -73,7 +73,7 @@ Allocation allocate_counts(const double* restrict weights,
   int64_t active = 0;
   const double scale = static_cast<double>(n_events);
 #ifdef QUANTOM_OPENMP_OFFLOAD
-#pragma omp target parallel for device(offload_device) is_device_ptr(weights, counts) map(tofrom : nmax, active) reduction(max : nmax) reduction(+ : active)
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(weights, counts) map(tofrom : nmax, active) reduction(max : nmax) reduction(+ : active)
 #else
 #pragma omp parallel for schedule(static) reduction(max : nmax) reduction(+ : active)
 #endif

@@ -1,3 +1,8 @@
+openmp_cuda_single_device() {
+    export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES-0}"
+    export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES%%,*}"
+}
+
 openmp_cuda_environment() {
     local root
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -44,6 +49,7 @@ openmp_offload_environment() {
             fi
             prefix="$(cat "$build/llvm-prefix.txt")"
             openmp_cuda_environment || return
+            openmp_cuda_single_device
             openmp_cuda_runtime "$prefix" || return
             ;;
     esac
