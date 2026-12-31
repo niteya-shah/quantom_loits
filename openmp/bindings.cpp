@@ -214,6 +214,12 @@ std::vector<at::Tensor> backward(at::Tensor grad_events,
 }  // namespace
 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
+#ifdef QUANTOM_OPENMP_OFFLOAD
+  m.def("set_device", &openmp_loits::set_device);
+  m.def("interop_probe", [](at::Tensor input, at::Tensor output) {
+    return openmp_loits::interop_probe(input.data_ptr<double>(), output.data_ptr<double>(), input.numel());
+  });
+#endif
   m.def("forward", &forward);
   m.def("backward", &backward);
 }

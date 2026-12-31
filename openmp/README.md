@@ -20,3 +20,37 @@ Run the training benchmark:
 Run the deep profiler:
 
     OMP_NUM_THREADS=32 python benchmark_training.py --backend openmp --device cpu --site instinct --events 100000 --regions --trace
+
+## GPU target offload (H200 / MI300A)
+
+The CPU kernels and build are unchanged. GPU kernels use the same source with
+`QUANTOM_OPENMP_OFFLOAD`, device pointers from PyTorch, and synchronous target
+regions. Only the cell-allocation and compaction scalar results return to the
+host. GPU execution granularity remains one iteration per existing outer loop;
+no GPU-specific algorithm tuning has been done.
+
+In the site Torch environment, select an offload-enabled Clang:
+
+    SITE=mercury OMP_OFFLOAD_CXX=/path/to/clang++ bash openmp/build-offload.sh
+
+On MI300A, use the ROCm OpenMP compiler (load the appropriate ROCm module first):
+
+    SITE=odyssey OMP_OFFLOAD_CXX=amdclang++ bash openmp/build-offload.sh
+
+If an offload-enabled Clang is not installed, build the pinned LLVM source
+using a separate build directory and installation prefix:
+
+    SITE=mercury bash openmp/install-llvm-offload.sh
+
+Use the printed compiler path with `OMP_OFFLOAD_CXX`. Additional compiler
+options can be passed via `OMP_OFFLOAD_FLAGS`. The existing LLVM/SYCL
+installation is not modified.
+
+The offload build checks that an actual target device can read and write
+Torch-allocated GPU memory. Then validate events and gradients before timing:
+
+    SITE=mercury OMP_TARGET_OFFLOAD=MANDATORY python compare_backend_torch.py --backend openmp --device cuda --events 100000 --grid 100
+    SITE=mercury BACKENDS=openmp OUTPUT_ROOT=results/openmp_offload bash run_gpu_experiments.sh
+
+Replace `mercury` with `odyssey` on MI300A or `phoenix` on H200.
+PVC is not enabled in this patch.

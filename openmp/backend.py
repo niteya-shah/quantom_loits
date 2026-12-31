@@ -1,3 +1,4 @@
+import os
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -10,7 +11,45 @@ from torch.utils.cpp_extension import load
 _EXTENSION = None
 
 
-def load_extension(verbose=False):
+def _offload_build():
+    return Path(__file__).resolve().parent / "build" / ("offload-" + os.environ.get("QUANTOM_SITE", os.environ.get("SITE", "")))
+
+
+def availability(device):
+    device = torch.device(device)
+    if device.type == "cpu":
+        return True, ""
+    if device.type != "cuda":
+        return False, "OpenMP offload currently supports CUDA and HIP"
+    if not (_offload_build() / "libquantom_loits_openmp.so").is_file():
+        return False, "Run openmp/build-offload.sh for this site"
+    if not torch.cuda.is_available():
+        return False, "CUDA/HIP is unavailable"
+    return True, ""
+
+
+_OFFLOAD_EXTENSION = None
+_PROBED = set()
+
+
+def load_extension(verbose=False, device="cpu"):
+    global _OFFLOAD_EXTENSION
+    if device != "cpu" and torch.device(device).type != "cpu":
+        ok, reason = availability(device)
+        if not ok:
+            raise RuntimeError(reason)
+        if _OFFLOAD_EXTENSION is None:
+            root = Path(__file__).resolve().parent
+            build = _offload_build()
+            _OFFLOAD_EXTENSION = load(
+                name="quantom_loits_openmp_offload",
+                sources=[str(root / "bindings.cpp")],
+                build_directory=str(build),
+                extra_cflags=["-O3", "-DNDEBUG", "-DQUANTOM_OPENMP_OFFLOAD"],
+                extra_ldflags=[f"-L{build}", "-lquantom_loits_openmp", f"-Wl,-rpath,{build}"],
+                verbose=verbose,
+            )
+        return _OFFLOAD_EXTENSION
     global _EXTENSION
     if _EXTENSION is not None:
         return _EXTENSION
@@ -28,6 +67,25 @@ def load_extension(verbose=False):
     return _EXTENSION
 
 
+def prepare_extension(device, verbose=False):
+    device = torch.device(device)
+    extension = load_extension(verbose=verbose, device=device)
+    if device.type != "cpu":
+        index = torch.cuda.current_device() if device.index is None else device.index
+        extension.set_device(index)
+        if index not in _PROBED:
+            x = torch.arange(1024, dtype=torch.float64, device=device)
+            y = torch.empty_like(x)
+            torch.cuda.synchronize(device)
+            if not extension.interop_probe(x, y):
+                raise RuntimeError("OpenMP target ran on the host")
+            if not torch.equal(y, 2 * x + 1):
+                raise RuntimeError("OpenMP/PyTorch device pointer interoperability failed")
+            _PROBED.add(index)
+        torch.cuda.synchronize(device)
+    return extension
+
+
 def _region(enabled, name):
     return record_function(name) if enabled else nullcontext()
 
@@ -37,7 +95,8 @@ class _OpenMPLOITSFunction(torch.autograd.Function):
     def forward(ctx, x_bins, xsec_x, q2_bins, xsec_q2, weights, acceptance, n_events, seed, sequence, profile_regions):
         profile_regions = bool(profile_regions)
         with _region(profile_regions, "loits::binding::forward"):
-            state = load_extension().forward(
+            extension = load_extension() if x_bins.device.type == "cpu" else prepare_extension(x_bins.device)
+            state = extension.forward(
                 x_bins,
                 xsec_x,
                 q2_bins,
@@ -59,8 +118,10 @@ class _OpenMPLOITSFunction(torch.autograd.Function):
         with _region(ctx.profile_regions, "loits::autograd::backward"):
             x_bins, xsec_x, q2_bins, xsec_q2, acceptance, *saved = ctx.saved_tensors
             with _region(ctx.profile_regions, "loits::binding::backward"):
-                grad_xsec_x, grad_xsec_q2 = load_extension().backward(
-                    grad_events.contiguous(),
+                grad_events = grad_events.contiguous()
+                extension = load_extension() if grad_events.device.type == "cpu" else prepare_extension(grad_events.device)
+                grad_xsec_x, grad_xsec_q2 = extension.backward(
+                    grad_events,
                     x_bins,
                     xsec_x,
                     q2_bins,
@@ -81,7 +142,10 @@ class OpenMPLOITS(nn.Module):
         self.profile_regions = profile_regions
         self.seed = torch.initial_seed()
         self.sequence = 0
-        load_extension()
+        if self.device.type == "cpu":
+            load_extension()
+        else:
+            prepare_extension(self.device)
 
     def forward(self, theory_outputs, n_events):
         x_bins, xsec_x, q2_bins, xsec_q2, weights, acceptance = theory_outputs[:6]

@@ -85,9 +85,9 @@ def _load_openmp(**kwargs):
 
 
 def _probe_openmp(device):
-    if device.type != "cpu":
-        return False, "OpenMP backend is CPU-only"
-    return True, ""
+    from openmp.backend import availability
+
+    return availability(device)
 
 
 register_backend("openmp", _load_openmp, _probe_openmp)

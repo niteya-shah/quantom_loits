@@ -75,9 +75,11 @@ def sync(device):
         torch.xpu.synchronize(device)
 
 
-def load_native_extension(backend):
+def load_native_extension(backend, device):
     module = importlib.import_module(f"{backend}.backend")
     try:
+        if backend == "openmp":
+            return module, module.load_extension(device=device)
         return module, module.load_extension()
     except AttributeError as exc:
         raise RuntimeError(f"backend {backend!r} does not expose load_extension()") from exc
@@ -140,7 +142,7 @@ def main():
     outputs = theory(params)
     x_bins, xsec_x, q2_bins, xsec_q2, weights, acceptance = outputs[:6]
 
-    backend_module, extension = load_native_extension(args.backend)
+    backend_module, extension = load_native_extension(args.backend, device)
     extension = prepare_native_extension(backend_module, extension, device)
     state = extension.forward(
         x_bins,

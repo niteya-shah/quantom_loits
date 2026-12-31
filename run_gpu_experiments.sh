@@ -128,7 +128,7 @@ PY
     fi
 }
 
-if [[ "$STATUS_ONLY" != 1 ]] && { enabled torch || enabled triton || enabled acpp || enabled dpcpp; }; then
+if [[ "$STATUS_ONLY" != 1 ]] && { enabled torch || enabled triton || enabled acpp || enabled dpcpp || enabled openmp; }; then
     python - "$SITE" "$DEVICE" <<'PYTHON'
 import sys
 import torch
@@ -146,6 +146,14 @@ else:
     name = torch.xpu.get_device_name(0)
 print("Device:", name)
 PYTHON
+fi
+
+if enabled openmp && [[ "$STATUS_ONLY" != 1 ]]; then
+    if [[ "$SITE" == aurora ]]; then
+        echo "OpenMP offload on PVC is not yet enabled." >&2
+        exit 2
+    fi
+    QUANTOM_SITE="$SITE" OMP_TARGET_OFFLOAD=MANDATORY python -c 'from openmp.backend import prepare_extension; prepare_extension("cuda"); print("OpenMP/PyTorch GPU interop: PASS")'
 fi
 
 if [[ "$STATUS_ONLY" != 1 ]]; then mkdir -p "$OUTPUT_ROOT" "$SITE_PLOTS" "$GPU_PLOTS"; fi
@@ -197,6 +205,7 @@ run_benchmark() {
 
     (
         export QUANTOM_SITE="$SITE"
+        if [[ "$backend" == openmp ]]; then export OMP_TARGET_OFFLOAD=MANDATORY; fi
         if [[ -n "$variant" ]]; then
             export QUANTOM_SYCL_VARIANT="$variant"
             if [[ "$variant" == acpp-* ]]; then
@@ -248,6 +257,7 @@ for events in "${FIXED_EVENTS[@]}"; do
         attempt run_benchmark torch "$events" "" eager
     fi
     if enabled triton; then attempt run_benchmark triton "$events"; fi
+    if enabled openmp; then attempt run_benchmark openmp "$events"; fi
     if enabled jax; then
         attempt run_benchmark jax "$events"
         attempt run_benchmark jax "$events" "" eager

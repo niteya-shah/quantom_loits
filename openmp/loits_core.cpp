@@ -1,6 +1,13 @@
 #include "loits_core.hpp"
 
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#include <omp.h>
+#pragma omp declare target
+#endif
 #include "../rng/philox.hpp"
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp end declare target
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -8,6 +15,11 @@
 
 namespace openmp_loits {
 namespace {
+
+#ifdef QUANTOM_OPENMP_OFFLOAD
+thread_local int offload_device = 0;
+#pragma omp declare target
+#endif
 
 inline int16_t interval(const double* restrict cdf, int64_t k, double u) noexcept {
   int64_t selected = -1;
@@ -30,7 +42,27 @@ inline void decode_cell(int64_t global_cell,
 
 
 
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp end declare target
+#endif
+
 }  // namespace
+
+#ifdef QUANTOM_OPENMP_OFFLOAD
+void set_device(int device) {
+  offload_device = device;
+}
+
+bool interop_probe(const double* input, double* output, int64_t n) {
+  int initial = 1;
+#pragma omp target device(offload_device) map(from : initial)
+  { initial = omp_is_initial_device(); }
+  if (initial) return false;
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(input, output)
+  for (int64_t i = 0; i < n; ++i) output[i] = 2.0 * input[i] + 1.0;
+  return true;
+}
+#endif
 
 Allocation allocate_counts(const double* restrict weights,
                            int64_t* restrict counts,
@@ -40,7 +72,11 @@ Allocation allocate_counts(const double* restrict weights,
   int64_t nmax = 0;
   int64_t active = 0;
   const double scale = static_cast<double>(n_events);
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(weights, counts) map(tofrom : nmax, active) reduction(max : nmax) reduction(+ : active)
+#else
 #pragma omp parallel for schedule(static) reduction(max : nmax) reduction(+ : active)
+#endif
   for (int64_t i = 0; i < n; ++i) {
     const int64_t count = static_cast<int64_t>(std::abs(weights[i] * scale));
     counts[i] = count;
@@ -55,7 +91,11 @@ void fill_uniform(double* restrict values,
                   uint64_t seed,
                   uint64_t stream) {
   const int64_t blocks = (count + 1) / 2;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(values)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t block = 0; block < blocks; ++block) {
     const auto random = quantom::rng::philox4x32_10(
         static_cast<uint64_t>(block), stream, seed);
@@ -73,7 +113,11 @@ void density_x(const double* restrict bins,
   const int64_t curves = s.batch * s.nx * s.ny;
   const int64_t bins_batch_stride = s.nx * s.kx;
   const int64_t xsec_y_stride = s.nx * s.kx;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, xsec, norm, rho) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t curve = 0; curve < curves; ++curve) {
     int64_t b, ix, iy;
     decode_cell(curve, s, b, ix, iy);
@@ -96,7 +140,11 @@ void density_q(const double* restrict bins,
   const int64_t curves = s.batch * s.nx * s.ny;
   const int64_t bins_batch_stride = s.ny * s.kq;
   const int64_t xsec_x_stride = s.ny * s.kq;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, xsec, norm, rho) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t curve = 0; curve < curves; ++curve) {
     int64_t b, ix, iy;
     decode_cell(curve, s, b, ix, iy);
@@ -119,7 +167,11 @@ void cdf_x(const double* restrict bins,
   const int64_t curves = s.batch * s.nx * s.ny;
   const int64_t bins_batch_stride = s.nx * s.kx;
   const int64_t curve_y_stride = s.nx * s.kx;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, rho, acceptance, cdf) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t curve = 0; curve < curves; ++curve) {
     int64_t b, ix, iy;
     decode_cell(curve, s, b, ix, iy);
@@ -144,7 +196,11 @@ void cdf_q(const double* restrict bins,
   const int64_t curves = s.batch * s.nx * s.ny;
   const int64_t bins_batch_stride = s.ny * s.kq;
   const int64_t curve_x_stride = s.ny * s.kq;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, rho, acceptance, cdf) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t curve = 0; curve < curves; ++curve) {
     int64_t b, ix, iy;
     decode_cell(curve, s, b, ix, iy);
@@ -173,7 +229,11 @@ void interpolate_x(const double* restrict bins,
   const int64_t slots_per_batch = s.cells * nmax;
   const int64_t bins_batch_stride = s.nx * s.kx;
   const int64_t cdf_batch_stride = s.ny * s.nx * s.kx;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, cdf, u, counts, dense, indices) map(to : s)
+#else
 #pragma omp parallel for schedule(dynamic, 1)
+#endif
   for (int64_t global_cell = 0; global_cell < global_cells; ++global_cell) {
     int64_t b, ix, iy;
     decode_cell(global_cell, s, b, ix, iy);
@@ -207,7 +267,11 @@ void interpolate_q(const double* restrict bins,
   const int64_t slots_per_batch = s.cells * nmax;
   const int64_t bins_batch_stride = s.ny * s.kq;
   const int64_t cdf_batch_stride = s.nx * s.ny * s.kq;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, cdf, u, counts, dense, indices) map(to : s)
+#else
 #pragma omp parallel for schedule(dynamic, 1)
+#endif
   for (int64_t global_cell = 0; global_cell < global_cells; ++global_cell) {
     int64_t b, ix, iy;
     decode_cell(global_cell, s, b, ix, iy);
@@ -239,8 +303,14 @@ int64_t compact(const double* restrict dense_x,
                 const Shape& s) noexcept {
   const int64_t global_cells = s.batch * s.cells;
   const int64_t slots_per_batch = s.cells * nmax;
+#ifndef QUANTOM_OPENMP_OFFLOAD
   row_offsets[0] = 0;
+#endif
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(dense_x, dense_q, counts, row_offsets) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t global_cell = 0; global_cell < global_cells; ++global_cell) {
     const int64_t b = global_cell / s.cells;
     const int64_t cell = global_cell - b * s.cells;
@@ -255,11 +325,25 @@ int64_t compact(const double* restrict dense_x,
     row_offsets[global_cell + 1] = valid;
   }
 
+#ifdef QUANTOM_OPENMP_OFFLOAD
+  int64_t valid = 0;
+#pragma omp target device(offload_device) is_device_ptr(row_offsets) map(from : valid)
+  {
+    row_offsets[0] = 0;
+#endif
   for (int64_t global_cell = 0; global_cell < global_cells; ++global_cell) {
     row_offsets[global_cell + 1] += row_offsets[global_cell];
   }
+#ifdef QUANTOM_OPENMP_OFFLOAD
+    valid = row_offsets[global_cells];
+  }
+#endif
 
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(dense_x, dense_q, counts, events, packed, row_offsets) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t global_cell = 0; global_cell < global_cells; ++global_cell) {
     const int64_t b = global_cell / s.cells;
     const int64_t cell = global_cell - b * s.cells;
@@ -277,7 +361,11 @@ int64_t compact(const double* restrict dense_x,
       }
     }
   }
+#ifdef QUANTOM_OPENMP_OFFLOAD
+  return valid;
+#else
   return row_offsets[global_cells];
+#endif
 }
 
 void interpolation_vjp_x(const double* restrict grad_events,
@@ -294,7 +382,11 @@ void interpolation_vjp_x(const double* restrict grad_events,
   const int64_t slots_per_batch = s.cells * nmax;
   const int64_t bins_batch_stride = s.nx * s.kx;
   const int64_t cdf_batch_stride = s.ny * s.nx * s.kx;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(grad_events, packed, row_offsets, bins, cdf, u, indices, grad_cdf) map(to : s)
+#else
 #pragma omp parallel for schedule(dynamic, 1)
+#endif
   for (int64_t global_cell = 0; global_cell < global_cells; ++global_cell) {
     int64_t b, ix, iy;
     decode_cell(global_cell, s, b, ix, iy);
@@ -328,7 +420,11 @@ void interpolation_vjp_q(const double* restrict grad_events,
   const int64_t global_cells = s.batch * s.cells;
   const int64_t bins_batch_stride = s.ny * s.kq;
   const int64_t cdf_batch_stride = s.nx * s.ny * s.kq;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(grad_events, packed, row_offsets, bins, cdf, u, indices, grad_cdf) map(to : s)
+#else
 #pragma omp parallel for schedule(dynamic, 1)
+#endif
   for (int64_t global_cell = 0; global_cell < global_cells; ++global_cell) {
     int64_t b, ix, iy;
     decode_cell(global_cell, s, b, ix, iy);
@@ -357,7 +453,11 @@ void cdf_vjp_x(const double* restrict bins,
   const int64_t curves = s.batch * s.nx * s.ny;
   const int64_t bins_batch_stride = s.nx * s.kx;
   const int64_t curve_y_stride = s.nx * s.kx;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, acceptance, grad_cdf, grad_rho) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t curve = 0; curve < curves; ++curve) {
     int64_t b, ix, iy;
     decode_cell(curve, s, b, ix, iy);
@@ -384,7 +484,11 @@ void cdf_vjp_q(const double* restrict bins,
   const int64_t curves = s.batch * s.nx * s.ny;
   const int64_t bins_batch_stride = s.ny * s.kq;
   const int64_t curve_x_stride = s.ny * s.kq;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, acceptance, grad_cdf, grad_rho) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t curve = 0; curve < curves; ++curve) {
     int64_t b, ix, iy;
     decode_cell(curve, s, b, ix, iy);
@@ -412,7 +516,11 @@ void density_vjp_x(const double* restrict bins,
   const int64_t curves = s.batch * s.nx * s.ny;
   const int64_t bins_batch_stride = s.nx * s.kx;
   const int64_t curve_y_stride = s.nx * s.kx;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, xsec, norm, grad_rho, grad_xsec) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t curve = 0; curve < curves; ++curve) {
     int64_t b, ix, iy;
     decode_cell(curve, s, b, ix, iy);
@@ -445,7 +553,11 @@ void density_vjp_q(const double* restrict bins,
   const int64_t curves = s.batch * s.nx * s.ny;
   const int64_t bins_batch_stride = s.ny * s.kq;
   const int64_t curve_x_stride = s.ny * s.kq;
+#ifdef QUANTOM_OPENMP_OFFLOAD
+#pragma omp target teams distribute parallel for device(offload_device) is_device_ptr(bins, xsec, norm, grad_rho, grad_xsec) map(to : s)
+#else
 #pragma omp parallel for schedule(static)
+#endif
   for (int64_t curve = 0; curve < curves; ++curve) {
     int64_t b, ix, iy;
     decode_cell(curve, s, b, ix, iy);

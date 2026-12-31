@@ -14,6 +14,11 @@ namespace openmp_loits {
 
 constexpr double kEpsilon = 1e-5;
 
+#ifdef QUANTOM_OPENMP_OFFLOAD
+void set_device(int device);
+bool interop_probe(const double* input, double* output, int64_t n);
+#endif
+
 struct Shape {
   int64_t batch;
   int64_t nx;

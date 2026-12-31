@@ -64,6 +64,10 @@ def generate(training, profiles, sloc, out):
     labels = dict(pp_names, sycl='SYCL')
     with plt.rc_context({'font.family': 'DejaVu Sans', 'font.size': 11, 'axes.labelsize': 12, 'xtick.labelsize': 11, 'ytick.labelsize': 11, 'axes.spines.top': False, 'axes.spines.right': False, 'pdf.fonttype': 42, 'savefig.dpi': 400}):
         fig, ax = plt.subplots(figsize=(6.25, 5.3), layout='constrained')
+        for spine in ax.spines.values():
+            spine.set_visible(True)
+            spine.set_edgecolor("black")
+            spine.set_linewidth(0.8)
         marker_sizes = [24, 52, 95, 155]
         ax.plot([0, 100], [0, 100], linestyle='--', color='0.7', linewidth=1, zorder=0)
         for model, color in pp_colors.items():
@@ -79,12 +83,16 @@ def generate(training, profiles, sloc, out):
                 ax.scatter(xx, yy, marker='o', s=size, facecolor='white', edgecolor=color, linewidth=1.6, zorder=5, clip_on=False)
         ax.set(xlim=(-3, 104), ylim=(-3, 105), xlabel='LOITS performance portability (%)', ylabel='End-to-end performance portability (%)', xticks=range(0, 101, 20), yticks=range(0, 101, 20))
         ax.grid(color='0.9', linewidth=0.6)
-        legend1 = ax.legend(handles=[Line2D([0], [0], color=c, lw=2, label=labels[m]) for m, c in pp_colors.items()], loc='center', bbox_to_anchor=(0.43, 0.67), frameon=True, framealpha=0.97, fontsize=10)
+        legend1 = ax.legend(handles=[Line2D([0], [0], color=c, lw=2, label=labels[m]) for m, c in pp_colors.items()], loc='center', bbox_to_anchor=(0.63, 0.1), frameon=True, framealpha=0.97, fontsize=10)
         ax.add_artist(legend1)
         ax.legend(handles=[Line2D([0], [0], marker='o', color='0.25', markerfacecolor='white', markeredgewidth=1.6, linestyle='None', markersize=math.sqrt(size), label=rf'$10^{i}$') for i, size in zip(range(4, 8), marker_sizes)], title='Requested events', loc='lower right', framealpha=0.97, fontsize=10, title_fontsize=10)
         save(fig, out / '06_performance_portability', 'performance-portability')
 
         fig, ax = plt.subplots(figsize=(6.25, 4.0), layout='constrained')
+        for spine in ax.spines.values():
+            spine.set_visible(True)
+            spine.set_edgecolor("black")
+            spine.set_linewidth(0.8)
         for model, (label, color, marker) in {
             'torch': ('PyTorch', '#1365ad', 'o'),
             'triton': ('Triton', '#16834b', 'o'),
@@ -97,7 +105,7 @@ def generate(training, profiles, sloc, out):
         ax.set_xticks(sizes, [rf'$10^{i}$' for i in range(4, 8)])
         ax.set_yticks([0.01, 0.1, 1], ['0.01', '0.1', '1'])
         ax.grid(axis='y', which='major', color='0.88', linewidth=0.7)
-        ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.01), frameon=False, ncol=2, fontsize=10, columnspacing=1.0, handletextpad=0.5)
+        ax.legend(loc='lower center', bbox_to_anchor=(0.8, 0.00), frameon=True, ncol=2, fontsize=10, columnspacing=1.0, handletextpad=0.5)
         save(fig, out / '07_relative_productivity', 'relative-productivity')
 
 def main():
