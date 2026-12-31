@@ -128,6 +128,9 @@ ZLIB_SUPPORT=OFF
 if (( LLVM_MAJOR >= 22 )); then
   PROJECTS='clang;lld'
   RUNTIMES='compiler-rt;openmp'
+fi
+
+if (( LLVM_MAJOR >= 22 )) || [[ "${LLVM_OPENMP_OFFLOAD:-0}" == 1 ]]; then
   ZLIB_SUPPORT=FORCE_ON
   for required in include/zlib.h lib/libz.so; do
     [[ -f "$CONDA_PREFIX/$required" ]] || {
@@ -186,7 +189,7 @@ fi
 
 CMAKE_CMD+=("${EXTRA_CMAKE[@]}")
 
-if (( LLVM_MAJOR >= 22 )); then
+if [[ "$ZLIB_SUPPORT" == FORCE_ON ]]; then
   CMAKE_CMD+=(
     "-DZLIB_ROOT=$CONDA_PREFIX"
     "-DZLIB_INCLUDE_DIR:PATH=$CONDA_PREFIX/include"
