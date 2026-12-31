@@ -49,7 +49,11 @@ installation is not modified.
 The offload build checks that an actual target device can read and write
 Torch-allocated GPU memory. Then validate events and gradients before timing:
 
-    SITE=mercury OMP_TARGET_OFFLOAD=MANDATORY python compare_backend_torch.py --backend openmp --device cuda --events 100000 --grid 100
+    (
+        source openmp/offload-env.sh
+        openmp_offload_environment mercury &&
+        SITE=mercury python compare_backend_torch.py --backend openmp --device cuda --events 100000 --grid 100
+    )
     SITE=mercury BACKENDS=openmp OUTPUT_ROOT=results/openmp_offload bash run_gpu_experiments.sh
 
 Replace `mercury` with `odyssey` on MI300A or `phoenix` on H200.

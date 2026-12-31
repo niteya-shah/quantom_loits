@@ -23,6 +23,13 @@ export LLVM_C_COMPILER="${LLVM_C_COMPILER:-$CONDA_PREFIX/bin/x86_64-conda-linux-
 export LLVM_CXX_COMPILER="${LLVM_CXX_COMPILER:-$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-g++}"
 
 EXTRA="-DLLVM_ENABLE_PROJECTS=clang;lld -DLLVM_ENABLE_RUNTIMES=compiler-rt;openmp;offload -DOPENMP_ENABLE_LIBOMPTARGET=ON"
+if [[ "$TRIPLE" == nvptx64-nvidia-cuda ]]; then
+    source openmp/offload-env.sh
+    openmp_cuda_environment
+    cuda_include_flags "$CUDA_PATH"
+    EXTRA+=" -DCUDAToolkit_ROOT=$CUDA_PATH -DCUDA_TOOLKIT_ROOT_DIR=$CUDA_PATH"
+    EXTRA+=" -DCUDA_NVCC_EXECUTABLE=$CUDA_PATH/bin/nvcc -DCUDA_TOOLKIT_INCLUDE=$CUDA_HEADER_DIR"
+fi
 if (( ${LLVM_VERSION%%.*} >= 22 )); then
     EXTRA+=" -DLLVM_RUNTIME_TARGETS=default;$TRIPLE -DRUNTIMES_${TRIPLE}_LLVM_ENABLE_RUNTIMES=openmp"
 fi

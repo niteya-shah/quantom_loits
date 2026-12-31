@@ -153,7 +153,14 @@ if enabled openmp && [[ "$STATUS_ONLY" != 1 ]]; then
         echo "OpenMP offload on PVC is not yet enabled." >&2
         exit 2
     fi
-    QUANTOM_SITE="$SITE" OMP_TARGET_OFFLOAD=MANDATORY python -c 'from openmp.backend import prepare_extension; prepare_extension("cuda"); print("OpenMP/PyTorch GPU interop: PASS")'
+    (
+        source "$ROOT/openmp/offload-env.sh"
+        openmp_offload_environment "$SITE" || exit 2
+        if [[ "$SITE" == mercury || "$SITE" == phoenix ]]; then
+            openmp_cuda_verify_runtime "$ROOT/openmp/build/offload-$SITE/libquantom_loits_openmp.so" || exit 2
+        fi
+        QUANTOM_SITE="$SITE" python -c 'from openmp.backend import prepare_extension; prepare_extension("cuda"); print("OpenMP/PyTorch GPU interop: PASS")'
+    )
 fi
 
 if [[ "$STATUS_ONLY" != 1 ]]; then mkdir -p "$OUTPUT_ROOT" "$SITE_PLOTS" "$GPU_PLOTS"; fi
@@ -205,7 +212,10 @@ run_benchmark() {
 
     (
         export QUANTOM_SITE="$SITE"
-        if [[ "$backend" == openmp ]]; then export OMP_TARGET_OFFLOAD=MANDATORY; fi
+        if [[ "$backend" == openmp ]]; then
+            source "$ROOT/openmp/offload-env.sh"
+            openmp_offload_environment "$SITE" || exit 2
+        fi
         if [[ -n "$variant" ]]; then
             export QUANTOM_SYCL_VARIANT="$variant"
             if [[ "$variant" == acpp-* ]]; then
