@@ -32,7 +32,7 @@ def generate(root, output):
     stage_handles = stage_legend([stage for stage, _ in STAGES], colors)
     fig = plt.figure(figsize=(7.08, 3.20), dpi=400)
     gs = fig.add_gridspec(2, 3, left=.060, right=.866, bottom=.18, top=.95,
-                          hspace=.30, wspace=.12, height_ratios=[1, 1], width_ratios=[5, 5, 4])
+                          hspace=.26, wspace=.05, height_ratios=[1, 1], width_ratios=[5, 5, 4])
     axes = [fig.add_subplot(gs[0, :])]
     axes.extend(fig.add_subplot(gs[1, i], sharey=axes[0]) for i in range(3))
     titles = ["AMD EPYC 7513 · 64 threads", "NVIDIA H200", "AMD MI300A", "Intel PVC"]
